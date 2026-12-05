@@ -26,6 +26,12 @@ variable "github_repository" {
   default     = "hemanth2k5-png/Astrisk"
 }
 
+variable "github_subject_prefix" {
+  description = "How GitHub writes this repo in OIDC tokens, up to the colon before the event. Leave null for repos with the default format (repo:owner/name). For repos using immutable subjects, read it with: gh api repos/<owner>/<name>/actions/oidc/customization/sub (sub_claim_prefix)."
+  type        = string
+  default     = null
+}
+
 variable "create_github_oidc_provider" {
   description = "Set false if this account already has the GitHub OIDC provider (only one is allowed per account)."
   type        = bool

@@ -30,6 +30,13 @@ resource "aws_iam_openid_connect_provider" "github" {
   client_id_list = ["sts.amazonaws.com"]
 }
 
+locals {
+  # How GitHub names this repo in the token. Repos with the default setting send "repo:owner/name".
+  # Newer repos use immutable subjects with numeric IDs ("repo:owner@123/name@456"); see
+  # github_subject_prefix. Wrong value = "Not authorized to perform sts:AssumeRoleWithWebIdentity".
+  github_subject_prefix = coalesce(var.github_subject_prefix, "repo:${var.github_repository}")
+}
+
 data "aws_iam_openid_connect_provider" "github" {
   count = var.create_github_oidc_provider ? 0 : 1
 
@@ -58,7 +65,7 @@ data "aws_iam_policy_document" "github_plan_trust" {
     condition {
       test     = "StringEquals"
       variable = "${local.github_oidc_host}:sub"
-      values   = ["repo:${var.github_repository}:pull_request"]
+      values   = ["${local.github_subject_prefix}:pull_request"]
     }
   }
 }
@@ -141,7 +148,7 @@ data "aws_iam_policy_document" "github_deploy_trust" {
     condition {
       test     = "StringEquals"
       variable = "${local.github_oidc_host}:sub"
-      values   = ["repo:${var.github_repository}:environment:${var.environment}"]
+      values   = ["${local.github_subject_prefix}:environment:${var.environment}"]
     }
   }
 }

@@ -61,6 +61,15 @@ def test_admin_without_authenticator_is_refused_everywhere(world, client, login,
     assert r.status_code == 403 and r.json()["detail"] == "authenticator_required"
 
 
+def test_authenticator_rule_can_be_switched_off(world, client, login, monkeypatch):
+    monkeypatch.setenv("REQUIRE_ADMIN_MFA", "false")
+    login("a2")  # no authenticator
+    assert client.get("/admin/bills").status_code == 200
+    assert client.get("/me").json()["authenticator"] is True
+    login("w1")  # the admin role check still applies
+    assert client.get("/admin/bills").status_code == 403
+
+
 @pytest.mark.parametrize("method,url", ADMIN_ROUTES)
 def test_signed_out_is_refused_everywhere(world, client, login, method, url):
     login(None)
@@ -200,7 +209,7 @@ def test_export_csv(world, client, login):
     rows = list(csv.reader(io.StringIO(r.text.lstrip("﻿"))))
     assert rows[0][0] == "Bill no" and len(rows) == 2
     row = dict(zip(rows[0], rows[1], strict=True))
-    assert (row["Bill no"], row["Worker"], row["Total"], row["Payment mode"], row["Status"]) == (
+    assert (row["Bill no"], row["Associate"], row["Total"], row["Payment mode"], row["Status"]) == (
         "D-000001",
         "Ravi K",
         "750.50",

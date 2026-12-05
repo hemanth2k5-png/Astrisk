@@ -28,7 +28,7 @@ const show = (el) => {
 function showLogin(notice = '') {
   user = null;
   document.querySelector('.toast')?.remove();
-  show(loginView({ biz, notice, onDone: () => { location.hash = '#/'; route(); } }));
+  show(loginView({ notice, onDone: () => { location.hash = '#/'; route(); } }));
 }
 
 async function currentUser() {

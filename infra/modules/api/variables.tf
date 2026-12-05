@@ -46,7 +46,13 @@ variable "business_param_name" {
 variable "business_param_initial_value" {
   description = "Placeholder written once. Real values are set outside the repo and Terraform then leaves them alone."
   type        = string
-  default     = "{\"name\":\"Sample Service Co.\",\"tagline\":\"Appliance sales and service\",\"address\":\"1 Example Street, Sampletown\",\"phones\":[\"00000 00000\"],\"bill_prefix\":\"D-\"}"
+  default     = "{\"name\":\"Sample Service Co.\",\"tagline\":\"Your company tagline\",\"address\":\"1 Example Street, Sampletown\",\"phones\":[\"00000 00000\"],\"bill_prefix\":\"D-\"}"
+}
+
+variable "require_admin_mfa" {
+  description = "Refuse admin routes until the admin has an authenticator app. On by default so a new environment is safe; dev turns it off while developing."
+  type        = bool
+  default     = true
 }
 
 variable "cors_origins" {

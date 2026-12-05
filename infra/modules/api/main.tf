@@ -132,6 +132,8 @@ resource "aws_lambda_function" "api" {
       TABLE_NAME     = var.table_name
       USER_POOL_ID   = var.user_pool_id
       BUSINESS_PARAM = var.business_param_name
+
+      REQUIRE_ADMIN_MFA = tostring(var.require_admin_mfa)
     }
   }
 

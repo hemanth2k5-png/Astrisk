@@ -159,20 +159,20 @@ await step('summary', async () => {
   await page.getByRole('link', { name: 'Summary' }).click();
   await page.getByRole('heading', { name: 'Summary' }).waitFor();
   await page.getByText('₹1,200', { exact: true }).first().waitFor({ timeout: 3000 });
-  await page.getByText('By worker').waitFor();
+  await page.getByText('By associate').waitFor();
   await page.getByText('Ravi K').first().waitFor();
 });
-await step('workers: list, switch off, add worker', async () => {
-  await page.getByRole('link', { name: 'Workers' }).click();
-  await page.getByRole('heading', { name: 'Workers' }).waitFor();
+await step('workers: list, switch off, add associate', async () => {
+  await page.getByRole('link', { name: 'Associates' }).click();
+  await page.getByRole('heading', { name: 'Associates' }).waitFor();
   await page.getByText('Meena T').first().click();
   await page.getByRole('button', { name: 'Switch off' }).click();
   await page.locator('.badge', { hasText: 'SWITCHED OFF' }).waitFor({ timeout: 3000 });
-  await page.getByRole('button', { name: 'Add worker' }).click();
+  await page.getByRole('button', { name: 'Add associate' }).click();
   await page.getByLabel('Name on bills').fill('Arun S');
   await page.getByLabel('Username').fill('arun.s');
   await page.getByLabel('Password').fill('Passw0rd123');
-  await page.getByRole('button', { name: 'Create worker' }).click();
+  await page.getByRole('button', { name: 'Create associate' }).click();
   await page.getByText('Arun S').first().waitFor({ timeout: 4000 });
 });
 await step('own row has no destructive actions', async () => {

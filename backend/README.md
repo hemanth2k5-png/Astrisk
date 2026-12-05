@@ -50,7 +50,11 @@ Admins do not edit bills (not in the requirements). Each admin action writes one
 
 ## Dev bootstrap
 
-Create the first admins (and any dev worker) with `scripts/seed_user.py`. After that, workers are added from the app.
+Create the first admins (and any dev worker) with `scripts/seed_user.py`. After that, associates are added from the app.
+
+## Company bill
+
+`scripts/company_bill.py <details.json>` turns one company's details into the SSM configuration and a preview PDF. Keep the details under `local/` (git-ignored). It is wrapped by the `company-bill` Claude Code skill in `.claude/skills/`.
 
 ## Known limits
 

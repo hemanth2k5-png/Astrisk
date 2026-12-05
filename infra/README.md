@@ -102,4 +102,5 @@ For production, add a `prod` environment with required reviewers and its own var
 1. Re-apply `infra/bootstrap` if it changed (the plan role gained read access to the public web app files).
 2. Merge to `main`. The `Deploy dev` workflow tests, builds and applies; the output `app_url` is the address to open on a phone.
 3. Create the first users with `backend/scripts/seed_user.py` (until the admin screens exist).
-4. Optional: put real business details in the SSM parameter `/astrisk/<env>/business` (JSON: `name`, `tagline`, `address`, `phones`, `bill_prefix`, `bill_title`, `bill_note`, `payment_modes`). Terraform never overwrites it.
+4. Admin MFA is on by default in the api module, but dev turns it off (`require_admin_mfa = false` in `envs/dev/main.tf`) while developing. Remove that line (or set `true`) and apply before real use or before showing the demo publicly: admins then have to set up an authenticator app. A new environment gets it on without doing anything.
+5. Optional: put real business details in the SSM parameter `/astrisk/<env>/business` (JSON: `name`, `tagline`, `address`, `phones`, `bill_prefix`, `bill_title`, `bill_note`, `payment_modes`). Terraform never overwrites it.

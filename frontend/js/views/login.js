@@ -2,7 +2,9 @@ import { AuthError, signIn, submitMfa } from '../auth.js';
 import { NetworkError } from '../errors.js';
 import { busy, h } from '../ui.js';
 
-export function loginView({ biz, notice = '', onDone }) {
+const SLOGAN = 'Every call, billed right.';
+
+export function loginView({ notice = '', onDone }) {
   const error = h('p', { class: 'error', role: 'alert' });
   const form = h('form', { novalidate: true });
   let mfa = null;
@@ -69,10 +71,9 @@ export function loginView({ biz, notice = '', onDone }) {
   return h(
     'main',
     { class: 'screen login' },
-    h('div', { class: 'brand' }, h('span', { class: 'name', text: 'Astrisk' }), h('span', { class: 'client', text: biz?.business_name || '' })),
+    h('div', { class: 'brand' }, h('span', { class: 'name', text: 'Astrisk' }), h('span', { class: 'client', text: SLOGAN })),
     h('h2', { text: 'Sign in' }),
     h('p', { text: 'Use the username your admin gave you.' }),
     form,
-    h('p', { class: 'credit', text: 'Built by Hemanth Sai C' }),
   );
 }

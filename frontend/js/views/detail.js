@@ -7,7 +7,7 @@ export async function loadBill(billNo, { admin = false } = {}) {
   return api(`${admin ? '/admin/bills' : '/bills'}/${encodeURIComponent(billNo)}`);
 }
 
-/** One bill. Workers can edit their own; admins can read any bill and cancel it. */
+/** One bill. Associates can edit their own; admins can read any bill and cancel it. */
 export function detailView({ biz, bill, admin = false }) {
   const base = admin ? '/admin/bills' : '/bills';
   const cancelled = bill.status === 'cancelled';
@@ -53,7 +53,7 @@ export function detailView({ biz, bill, admin = false }) {
     const no = h('button', { class: 'btn outline small', type: 'button', text: 'Keep it' });
     confirmBox.append(
       h('b', { text: `Cancel bill ${bill.bill_no}?` }),
-      h('span', { text: 'It stays on record but is hidden from the worker and left out of totals. The number is never reused. This cannot be undone.' }),
+      h('span', { text: 'It stays on record but is hidden from the associate and left out of totals. The number is never reused. This cannot be undone.' }),
       h('div', { class: 'btn-row' }, yes, no),
     );
     open.onclick = () => { confirmBox.hidden = false; open.hidden = true; yes.focus(); };

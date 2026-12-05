@@ -44,7 +44,7 @@ def me(user: dict = User):
     info = {"id": user["sub"], "name": user.get("display_name", ""), "role": user.get("role", "worker")}
     if info["role"] == "admin":
         # The app sends admins without an authenticator to the set-up screen.
-        info["authenticator"] = auth.has_authenticator(user)
+        info["authenticator"] = auth.mfa_ok(user)
     return info
 
 

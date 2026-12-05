@@ -11,6 +11,7 @@ os.environ.update(
     AWS_DEFAULT_REGION="ap-south-1",
     AWS_REGION="ap-south-1",
     TABLE_NAME="astrisk-test-main",
+    REQUIRE_ADMIN_MFA="true",  # tests cover the enforced rule; one test checks it can be switched off
 )
 
 from app import auth, db, idp  # noqa: E402

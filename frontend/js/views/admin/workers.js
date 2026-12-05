@@ -70,7 +70,7 @@ If the phone was lost, reset their password too: anyone who knows the password c
   }
 
   function row(u) {
-    const meta = [u.username, u.role, u.role === 'admin' ? (u.authenticator ? 'authenticator on' : 'authenticator not set up') : null].filter(Boolean).join(' · ');
+    const meta = [u.username, u.role === 'worker' ? 'associate' : u.role, u.role === 'admin' ? (u.authenticator ? 'authenticator on' : 'authenticator not set up') : null].filter(Boolean).join(' · ');
     const open = openId === u.id;
     const main = h(
       'button',
@@ -99,9 +99,9 @@ If the phone was lost, reset their password too: anyone who knows the password c
   load();
   return adminShell({
     active: 'workers',
-    title: 'Workers',
+    title: 'Associates',
     sub: 'Add, reset or switch off accounts',
-    action: h('button', { class: 'btn primary small auto', type: 'button', onclick: () => (location.hash = '#/workers/new') }, icon('plus'), 'Add worker'),
+    action: h('button', { class: 'btn primary small auto', type: 'button', onclick: () => (location.hash = '#/workers/new') }, icon('plus'), 'Add associate'),
     body: list,
   });
 }
@@ -111,7 +111,7 @@ export function addWorkerView() {
   const name = h('input', { id: 'dn', type: 'text', autocomplete: 'off', placeholder: 'Arun S' });
   const user = h('input', { id: 'un', type: 'text', autocomplete: 'off', autocapitalize: 'none', spellcheck: 'false', placeholder: 'arun.s' });
   const pw = passwordField('npw', 'Password', 'Tell them in person; they cannot reset it themselves.');
-  const save = h('button', { class: 'btn dark', type: 'button', text: 'Create worker' });
+  const save = h('button', { class: 'btn dark', type: 'button', text: 'Create associate' });
   save.onclick = () =>
     busy(save, async () => {
       err.textContent = '';
@@ -134,7 +134,7 @@ export function addWorkerView() {
     { class: 'screen' },
     h('header', { class: 'bar' },
       h('button', { class: 'icon-btn', type: 'button', 'aria-label': 'Back', onclick: () => (location.hash = '#/workers') }, icon('back')),
-      h('div', { class: 'titles' }, h('h1', { text: 'Add worker' }), h('span', { class: 'sub', text: 'They sign in with these details' }))),
+      h('div', { class: 'titles' }, h('h1', { text: 'Add associate' }), h('span', { class: 'sub', text: 'They sign in with these details' }))),
     h('div', { class: 'scroll' },
       h('div', { class: 'field' }, h('label', { for: 'dn', text: 'Name on bills' }), name),
       h('div', { class: 'field' }, h('label', { for: 'un', text: 'Username' }), user, h('span', { class: 'sub', text: 'Lowercase letters, numbers, dot, dash' })),

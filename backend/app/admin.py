@@ -206,7 +206,7 @@ def summary(
 # --- export ------------------------------------------------------------------------------
 
 CSV_COLUMNS = [
-    "Bill no", "Date", "Time", "Worker", "Customer", "Phone", "Address", "Pin code", "Machine model",
+    "Bill no", "Date", "Time", "Associate", "Customer", "Phone", "Address", "Pin code", "Machine model",
     "Machine serial", "Date of purchase", "Customer ID", "Items", "Total", "Payment mode", "Status", "Edited",
 ]  # fmt: skip
 

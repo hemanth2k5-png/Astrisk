@@ -7,7 +7,8 @@ revoked account is locked out on its next call even with a valid token.
 
 Admin routes need more: the record must say role=admin AND the account must have
 an authenticator app enrolled. Cognito's MFA setting is optional pool-wide (workers
-have none), so the "admins must use MFA" rule is enforced here.
+have none), so the "admins must use MFA" rule is enforced here. The rule is behind
+REQUIRE_ADMIN_MFA, off during development and meant to be switched on before go-live.
 """
 
 import time
@@ -15,6 +16,7 @@ import time
 from fastapi import Depends, HTTPException, Request
 
 from . import db, idp
+from .config import settings
 
 MFA_CACHE_SECONDS = 60
 _mfa_seen: dict[str, float] = {}  # sub -> time we last confirmed an authenticator is enrolled
@@ -53,10 +55,15 @@ def forget_authenticator(sub: str) -> None:
     _mfa_seen.pop(sub, None)
 
 
+def mfa_ok(user: dict) -> bool:
+    """True when the authenticator rule is satisfied, or switched off (REQUIRE_ADMIN_MFA)."""
+    return not settings.require_admin_mfa or has_authenticator(user)
+
+
 def require_admin(user: dict = Depends(current_user)) -> dict:
     if user.get("role") != "admin":
         raise HTTPException(status_code=403, detail="admins only")
-    if not has_authenticator(user):
+    if not mfa_ok(user):
         raise HTTPException(status_code=403, detail="authenticator_required")
     return user
 

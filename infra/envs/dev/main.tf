@@ -42,6 +42,7 @@ module "api" {
   user_pool_client_id   = module.auth.web_client_id
   business_param_name   = "/${var.project}/${var.environment}/business"
   cors_origins          = ["https://${module.frontend.domain_name}"]
+  require_admin_mfa     = false # dev only, while developing. The module default is true: switch this on before the demo is public
 }
 
 module "frontend" {

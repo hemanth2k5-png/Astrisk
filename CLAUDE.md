@@ -14,8 +14,14 @@ This file is the single source of truth for requirements, decisions and architec
 | Architecture | Drafted and agreed at a high level (section 7) |
 | UI direction | Chosen: "Carbon Copy" (section 9) |
 | Implementation plan | Agreed in conversation, built phase by phase (see `infra/envs/dev/main.tf` header). Not yet written up as a document |
-| Phases 0-6 | Done: repo and bootstrap, CI/CD, DynamoDB and Cognito, worker API and app, admin screens and API (bills, cancel, summary, export, workers, authenticator set-up) |
+| Phases 0-6 | Done (admin MFA enforcement is built but switched off until go-live): repo and bootstrap, CI/CD, DynamoDB and Cognito, worker API and app, admin screens and API (bills, cancel, summary, export, workers, authenticator set-up) |
 | Next | Phase 7 monitoring, alarms, backups and a restore test; then production cut-over |
+
+---
+
+## 1a. Terminology
+
+In the app and in documents, the people who create bills are called **associates** (owner, 2026-12-05), not workers. Internal identifiers keep the old name: the role value and Cognito group `worker`, `worker_id`, `worker_name`, the `/workers` route. Changing those would need a data migration once real data exists, so do it only if asked.
 
 ---
 
@@ -66,7 +72,7 @@ There are exactly two roles.
 
 ### Admin
 - Two admins at launch: the business owner and the developer. **Same role, separate logins**, so the edit log shows who did what.
-- **MFA required** using a free authenticator app (TOTP). No SMS.
+- **MFA required** using a free authenticator app (TOTP). No SMS. **Switched off for now** (owner, 2026-12-05): the enforcement is built and tested but sits behind `require_admin_mfa` (Terraform; the module default is true, the dev environment sets false). Switch it on before the system goes online, in dev as the public demo and in production.
 - Can see all bills and calls, search everything, view the summary, cancel bills, export data, and add, reset or revoke worker accounts.
 - Each admin can recover the other's account.
 - There are no managers or other roles.
@@ -137,7 +143,7 @@ Search bills by bill number, customer phone, date range, worker and payment mode
 
 ### 6.12 Other
 - English only.
-- A small "Built by Hemanth Sai C" credit appears **in the app** (login screen footer), **never on bills**.
+- The app shows no developer credit anywhere (owner, 2026-12-05): the name "Astrisk" and a slogan on the login screen are enough.
 
 ---
 
@@ -193,7 +199,7 @@ Warm paper look with ruled lines, echoing the bill book workers already use. Mob
 - Accessible: real `<button>`, `<label>` + `<input>`, text contrast at least 4.5:1.
 
 ### Screens designed so far
-1. **Login** — app name, client name (from config) under it, username, password, Sign in, "Forgot your password? Ask your admin to reset it.", credit footer.
+1. **Login** — app name with the slogan "Every call, billed right." under it, username, password, Sign in, "Forgot your password? Ask your admin to reset it."
 2. **New bill** ("Invoice cum receipt") — "No. assigned on save" + date; customer name, phone, pin code, address, machine model, serial, date of purchase, customer ID; particulars table with "Add item"; auto total and amount in words; payment mode (Cash / UPI / Cheque); **Save and share PDF**; **Mark call done, no bill**.
 3. **My work** (history) — header with worker name, search, filter chips, list grouped by day (name, bill no., payment mode, time, amount, share icon; no-bill calls; "Edited" badge); bottom bar with New bill and No bill.
 4. **Bill detail** — bill summary card, Share PDF, Download, Print, Edit, note that edits are logged.
@@ -205,7 +211,7 @@ Bottom tab bar: Bills, Summary, Workers, Export. Admins do not create bills.
 7. **Summary** (`admin-summary-and-export`) — amount collected, calls billed vs not billed, by worker, by payment mode. Cancelled bills are left out of totals.
 8. **Export** — date range, Download CSV (cancelled bills included and marked).
 9. **Workers** (`admin-workers-and-enrol`) — list with active/switched-off state; add worker, reset password, switch off/on, reset another admin's authenticator.
-10. **Authenticator set-up** — shown to any admin without one before any data: key in groups, link, code box. Cognito's MFA is optional pool-wide, so the app enforces enrolment and the API refuses admin calls until it is done.
+10. **Authenticator set-up** — shown to any admin without one before any data: key in groups, link, code box. Cognito's MFA is optional pool-wide, so the app enforces enrolment and the API refuses admin calls until it is done. Only when `require_admin_mfa` is on (currently off in dev).
 
 ---
 
@@ -240,7 +246,7 @@ Build the app **generic**; customise it for each company **later, mainly the bil
 - One deployment still serves one business (no multi-tenancy, section 12). Different companies get their own deployment of the same code.
 - Anything company-specific is **configuration, not code**: business details (already in SSM), bill number prefix, payment modes, bill layout and wording (title, notes such as "Goods once sold...", which fields appear, labels), and later tax fields (GSTIN etc.).
 - Do not hard-code the first client's wording, fields or layout in the PDF renderer or the frontend. Today's `pdf.py` and bill form are the generic default template. When a company needs a different bill, add a template/config option rather than forking the code.
-- Customising a bill for a company is a separate task after the generic app works. Do not start it unprompted.
+- Customising a bill for a company is done with the project skill `company-bill` (`.claude/skills/company-bill/`, script `backend/scripts/company_bill.py`): it takes the company's details, validates them, writes the SSM configuration and renders a preview PDF. Company details live only under the git-ignored `local/` folder. Do not run it unprompted, and ask before changing code for something the config options cannot express (owner, 2026-12-05).
 
 ---
 

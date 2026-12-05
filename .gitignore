@@ -56,3 +56,6 @@ Thumbs.db
 .build/
 
 node_modules/
+
+# --- Company details for custom bills (real client data: never commit) ---
+/local/

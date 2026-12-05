@@ -46,7 +46,7 @@ export function exportView() {
         chip('Last 3 months', () => set(addDays(todayIst(), -92), todayIst()))),
       error,
       download,
-      h('p', { class: 'note left', text: 'One row per bill: number, date, worker, customer, phone, address, machine, items, total, payment mode, status. Cancelled bills are included and marked.' }),
+      h('p', { class: 'note left', text: 'One row per bill: number, date, associate, customer, phone, address, machine, items, total, payment mode, status. Cancelled bills are included and marked.' }),
       h('p', { class: 'note left', text: 'Up to 3 months at a time. Keep a copy somewhere safe: it is also an extra backup.' }),
     ),
   });

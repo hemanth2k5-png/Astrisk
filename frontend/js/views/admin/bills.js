@@ -43,7 +43,7 @@ export function adminBillsView({ biz }) {
     },
   });
 
-  const workerSel = h('select', { id: 'worker', 'aria-label': 'Worker' }, h('option', { value: '', text: 'Worker: All' }));
+  const workerSel = h('select', { id: 'worker', 'aria-label': 'Associate' }, h('option', { value: '', text: 'Associate: All' }));
   workerSel.onchange = () => { filters.worker = workerSel.value; load(); };
   const modeSel = h('select', { id: 'mode', 'aria-label': 'Payment mode' }, h('option', { value: '', text: 'Payment: All' }), (biz?.payment_modes || []).map((m) => h('option', { value: m, text: m })));
   modeSel.value = filters.mode;

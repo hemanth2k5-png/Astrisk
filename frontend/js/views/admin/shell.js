@@ -3,7 +3,7 @@ import { h, icon } from '../../ui.js';
 const TABS = [
   ['bills', 'Bills', '#/', 'bills'],
   ['summary', 'Summary', '#/summary', 'chart'],
-  ['workers', 'Workers', '#/workers', 'people'],
+  ['workers', 'Associates', '#/workers', 'people'],
   ['export', 'Export', '#/export', 'download'],
 ];
 

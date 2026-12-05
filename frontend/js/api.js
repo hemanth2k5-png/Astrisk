@@ -1,6 +1,7 @@
 import { AuthError, accessToken, clearSession, config, refresh } from './auth.js';
+import { NetworkError } from './errors.js';
 
-export class NetworkError extends Error {}
+export { NetworkError };
 export class ApiError extends Error {
   constructor(status, message) {
     super(message);

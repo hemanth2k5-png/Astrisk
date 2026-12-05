@@ -16,7 +16,7 @@ One AWS account per environment. `bootstrap` is applied **by a human** once per 
 
 | Role | Assumable from | Can do |
 |---|---|---|
-| `astrisk-gha-plan-<env>` | Pull requests in this repo | AWS `ReadOnlyAccess` **minus** data-plane reads (DynamoDB items, Cognito users, logs, S3 objects other than state). Plans run with `-lock=false`. |
+| `astrisk-gha-plan-<env>` | Pull requests in this repo | AWS `ReadOnlyAccess` **minus** data-plane reads (DynamoDB items, Cognito users, logs, S3 objects other than state and the public web app files). Plans run with `-lock=false`. |
 | `astrisk-gha-deploy-<env>` | GitHub environment `<env>` only | Manage `astrisk-<env>-*` resources and this env's state keys. Any IAM role it creates **must** carry the `astrisk-workload-boundary-<env>` permissions boundary, which it cannot remove or edit. |
 
 Naming rule: every workload resource is named `astrisk-<env>-...`, or the deploy role can't manage it.
@@ -96,3 +96,10 @@ Repo **Settings → Secrets and variables → Actions → Variables** (these are
 
 Also: create a GitHub **environment** named `dev` (the deploy role trusts only that), enable secret scanning and push protection, and protect `main` (require the `CI` checks and a PR).
 For production, add a `prod` environment with required reviewers and its own variables.
+
+## First deploy of the app (dev)
+
+1. Re-apply `infra/bootstrap` if it changed (the plan role gained read access to the public web app files).
+2. Merge to `main`. The `Deploy dev` workflow tests, builds and applies; the output `app_url` is the address to open on a phone.
+3. Create the first users with `backend/scripts/seed_user.py` (until the admin screens exist).
+4. Optional: put real business details in the SSM parameter `/astrisk/<env>/business` (JSON: `name`, `tagline`, `address`, `phones`, `bill_prefix`, `bill_title`, `bill_note`, `payment_modes`). Terraform never overwrites it.

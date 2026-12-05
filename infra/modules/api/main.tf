@@ -3,7 +3,6 @@
 # the user record on every request (revocation).
 
 data "aws_region" "current" {}
-data "aws_caller_identity" "current" {}
 
 locals {
   function_name = "${var.name_prefix}-api"
@@ -162,8 +161,20 @@ resource "aws_apigatewayv2_integration" "lambda" {
 # The login screen needs the business name before anyone has signed in. The app
 # returns only that, the payment modes and the bill title: no customer data.
 resource "aws_apigatewayv2_route" "public_config" {
+  #checkov:skip=CKV_AWS_309:Intentionally open: the login screen needs the business name before sign-in; returns no customer data
   api_id             = aws_apigatewayv2_api.http.id
   route_key          = "GET /config"
+  target             = "integrations/${aws_apigatewayv2_integration.lambda.id}"
+  authorization_type = "NONE"
+}
+
+# Browsers send a preflight OPTIONS (without the token) before every call that
+# carries an Authorization header. Without this open route, the catch-all route
+# below would demand a token and every call from the app would fail.
+resource "aws_apigatewayv2_route" "preflight" {
+  #checkov:skip=CKV_AWS_309:Intentionally open: browser CORS preflight requests cannot carry a token
+  api_id             = aws_apigatewayv2_api.http.id
+  route_key          = "OPTIONS /{proxy+}"
   target             = "integrations/${aws_apigatewayv2_integration.lambda.id}"
   authorization_type = "NONE"
 }

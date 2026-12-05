@@ -178,7 +178,7 @@ def _get_idempotent(sub: str, client_id: str) -> dict | None:
 
 
 def get_bill(bill_no: str) -> dict | None:
-    return table().get_item(Key={"pk": f"BILL#{bill_no}", "sk": "META"}).get("Item")
+    return table().get_item(Key={"pk": f"BILL#{bill_no}", "sk": "META"}, ConsistentRead=True).get("Item")
 
 
 def get_bill_for(user: dict, bill_no: str) -> dict:

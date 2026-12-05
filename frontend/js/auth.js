@@ -2,6 +2,8 @@
 // browser (no SDK, no build step). Tokens live in localStorage: acceptable for
 // this app's threat model; a strict CSP (set in CloudFront) limits XSS risk.
 
+import { NetworkError } from './errors.js';
+
 const KEY = 'astrisk.session';
 let cfg;
 
@@ -23,7 +25,7 @@ async function idp(target, body) {
       body: JSON.stringify(body),
     });
   } catch {
-    throw new AuthError('No signal. Check your internet connection and try again.');
+    throw new NetworkError('No signal. Check your internet connection and try again.');
   }
   const data = await res.json().catch(() => ({}));
   if (!res.ok) {

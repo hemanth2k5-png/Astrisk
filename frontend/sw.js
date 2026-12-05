@@ -4,7 +4,7 @@
 const CACHE = 'astrisk-shell-v1';
 const SHELL = [
   './', 'index.html', 'css/app.css', 'manifest.webmanifest', 'config.json',
-  'js/app.js', 'js/api.js', 'js/auth.js', 'js/drafts.js', 'js/money.js', 'js/share.js', 'js/ui.js',
+  'js/app.js', 'js/api.js', 'js/auth.js', 'js/errors.js', 'js/drafts.js', 'js/money.js', 'js/share.js', 'js/ui.js',
   'js/views/login.js', 'js/views/history.js', 'js/views/form.js', 'js/views/detail.js',
   'icons/icon.svg',
 ];

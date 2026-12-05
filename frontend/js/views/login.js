@@ -1,4 +1,5 @@
 import { AuthError, signIn, submitMfa } from '../auth.js';
+import { NetworkError } from '../errors.js';
 import { busy, h } from '../ui.js';
 
 export function loginView({ biz, notice = '', onDone }) {
@@ -32,7 +33,7 @@ export function loginView({ biz, notice = '', onDone }) {
             codeStep();
           } else onDone();
         } catch (err) {
-          error.textContent = err instanceof AuthError ? err.message : 'Sign-in failed. Try again.';
+          error.textContent = err instanceof AuthError || err instanceof NetworkError ? err.message : 'Sign-in failed. Try again.';
         }
       });
     };
@@ -56,7 +57,7 @@ export function loginView({ biz, notice = '', onDone }) {
           await submitMfa(mfa, code.value);
           onDone();
         } catch (err) {
-          error.textContent = err instanceof AuthError ? err.message : 'Could not verify. Try again.';
+          error.textContent = err instanceof AuthError || err instanceof NetworkError ? err.message : 'Could not verify. Try again.';
         }
       });
     };

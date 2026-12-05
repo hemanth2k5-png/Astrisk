@@ -156,6 +156,7 @@ resource "aws_cloudfront_response_headers_policy" "security" {
     strict_transport_security {
       access_control_max_age_sec = 31536000
       include_subdomains         = true
+      preload                    = true
       override                   = true
     }
     content_type_options {
@@ -173,6 +174,7 @@ resource "aws_cloudfront_response_headers_policy" "security" {
 }
 
 resource "aws_cloudfront_distribution" "web" {
+  #checkov:skip=CKV2_AWS_42:Default CloudFront certificate on purpose; only staff see the URL, no custom domain
   #checkov:skip=CKV_AWS_174:The default CloudFront certificate cannot enforce TLS 1.2; a custom domain is out of scope
   #checkov:skip=CKV_AWS_86:Access logging not needed at this scale
   #checkov:skip=CKV_AWS_310:Single origin; failover does not apply

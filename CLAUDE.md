@@ -80,6 +80,7 @@ There are exactly two roles.
 - **Totals and the amount in words are always calculated automatically**, never typed. (The paper sample had a wrong total.)
 - **Workers set prices** on site (instructed to stay below MRP for parts). The owner reviews prices periodically. No product catalogue in v1.
 - The worker selects the **payment mode** on each bill (assumed: Cash, UPI, Cheque).
+- **Line items are free text.** For every item the worker types both the name and the price by hand; there is no predetermined list or price (owner, 2026-12-05). This applies to editing too.
 - Each bill records which worker created it and when.
 
 ### 6.2 Bill numbers
@@ -197,8 +198,14 @@ Warm paper look with ruled lines, echoing the bill book workers already use. Mob
 3. **My work** (history) — header with worker name, search, filter chips, list grouped by day (name, bill no., payment mode, time, amount, share icon; no-bill calls; "Edited" badge); bottom bar with New bill and No bill.
 4. **Bill detail** — bill summary card, Share PDF, Download, Print, Edit, note that edits are logged.
 
-### Not designed yet
-Admin screens: all bills with search and filters, bill detail with edit log and cancel, summary, worker management (add, reset password, revoke), export.
+### Admin screens (designed; references in `docs/design/`)
+Bottom tab bar: Bills, Summary, Workers, Export. Admins do not create bills.
+5. **All bills** (`admin-bills-and-detail`) — search by bill number or phone; date chips; worker and payment filters; "show cancelled"; rows grouped by day, including no-bill calls, with EDITED and CANCELLED badges.
+6. **Admin bill detail** — the bill card, edit history shown open, Share/Download PDF, Cancel with a confirm step. No reason field is required.
+7. **Summary** (`admin-summary-and-export`) — amount collected, calls billed vs not billed, by worker, by payment mode. Cancelled bills are left out of totals.
+8. **Export** — date range, Download CSV (cancelled bills included and marked).
+9. **Workers** (`admin-workers-and-enrol`) — list with active/switched-off state; add worker, reset password, switch off/on, reset another admin's authenticator.
+10. **Authenticator set-up** — shown to any admin without one before any data: key in groups, link, code box. Cognito's MFA is optional pool-wide, so the app enforces enrolment and the API refuses admin calls until it is done.
 
 ---
 
@@ -263,7 +270,7 @@ Build the app **generic**; customise it for each company **later, mainly the bil
 | O8 | How long after creation a worker can edit a bill | Parked; assume no time limit |
 | O9 | Corrected-bill process for customers who already have the old PDF | Parked |
 | O10 | Whether workers see their own earnings totals | Pending client confirmation; currently no |
-| O11 | Admin screen designs | Not done |
+| O11 | Admin screen designs | **Done** (mockups in `docs/design/`, see section 9). Owner to review |
 | O12 | Workers' phones (personal vs business, all have smartphones with data) | Pending client confirmation |
 | O13 | Written agreement with the client: confidentiality, code ownership (client can keep running it), consent to a public repo | Owner to arrange |
 

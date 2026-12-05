@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Clean Ledger</title>
+
+</head>
+<body>
+
+
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+input::placeholder{color:#374151}
+a{color:#1E3A8A}a:hover{color:#172554}
+</style>
+
+<div style="width: 900px; height: 1040px; box-sizing: border-box; padding: 40px 40px 0; background: #EEF1F6; font-family: Inter, system-ui, sans-serif; color: #111827; display: flex; flex-direction: column; gap: 24px">
+<div style="display: flex; flex-direction: column; gap: 6px">
+<h1 style="margin: 0; font-size: 28px; font-weight: 700; letter-spacing: -0.02em">A · Clean Ledger</h1>
+<p style="margin: 0; font-size: 15px; color: #4B5563">White, calm, navy accent. Easiest to read in bright sunlight at a customer's door.</p>
+</div>
+<div style="display: flex; gap: 40px">
+
+<div style="width: 390px; height: 844px; box-sizing: border-box; background: #FFFFFF; border: 1px solid #D1D5DB; border-radius: 36px; overflow: hidden; display: flex; flex-direction: column; padding: 56px 32px 28px">
+<div style="display: flex; align-items: center; gap: 12px">
+<div style="width: 44px; height: 44px; border-radius: 12px; background: #1E3A8A; color: #FFFFFF; display: flex; align-items: center; justify-content: center; font-weight: 700; font-size: 24px">*</div>
+<div style="display: flex; flex-direction: column">
+<span style="font-weight: 700; font-size: 18px">Astrisk</span>
+<span style="font-size: 13px; color: #4B5563">Sample Appliance Care</span>
+</div>
+</div>
+<h2 style="margin: 64px 0 8px; font-size: 26px; font-weight: 700; letter-spacing: -0.02em">Sign in</h2>
+<p style="margin: 0 0 28px; font-size: 15px; color: #4B5563">Use the username your admin gave you.</p>
+<div style="display: flex; flex-direction: column; gap: 18px">
+<div style="display: flex; flex-direction: column; gap: 6px">
+<label for="a-user" style="font-size: 13px; font-weight: 600">Username</label>
+<input id="a-user" type="text" placeholder="ravi.k" style="height: 48px; box-sizing: border-box; border: 1px solid #D1D5DB; border-radius: 10px; padding: 0 14px; font: inherit; font-size: 16px">
+</div>
+<div style="display: flex; flex-direction: column; gap: 6px">
+<label for="a-pass" style="font-size: 13px; font-weight: 600">Password</label>
+<input id="a-pass" type="password" placeholder="••••••••" style="height: 48px; box-sizing: border-box; border: 1px solid #D1D5DB; border-radius: 10px; padding: 0 14px; font: inherit; font-size: 16px">
+</div>
+<button type="button" style="height: 50px; margin-top: 8px; border: 0; border-radius: 10px; background: #1E3A8A; color: #FFFFFF; font: inherit; font-size: 16px; font-weight: 600">Sign in</button>
+<p style="margin: 0; font-size: 13px; color: #4B5563; text-align: center">Forgot your password? Ask your admin to reset it.</p>
+</div>
+<div style="flex: 1"></div>
+<p style="margin: 0; font-size: 12px; color: #4B5563; text-align: center">Built by Hemanth Sai C</p>
+</div>
+
+<div style="width: 390px; height: 844px; box-sizing: border-box; background: #FFFFFF; border: 1px solid #D1D5DB; border-radius: 36px; overflow: hidden; display: flex; flex-direction: column">
+<div style="display: flex; align-items: center; gap: 8px; padding: 24px 16px 10px; border-bottom: 1px solid #E5E7EB">
+<button type="button" aria-label="Back" style="width: 44px; height: 44px; border: 0; background: transparent; display: flex; align-items: center; justify-content: center; color: #111827"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6"></path></svg></button>
+<div style="display: flex; flex-direction: column; flex: 1">
+<span style="font-size: 18px; font-weight: 700">New bill</span>
+<span style="font-size: 12px; color: #4B5563">Bill number is assigned on save</span>
+</div>
+</div>
+<div style="flex: 1; overflow: auto; padding: 10px 20px 16px; display: flex; flex-direction: column; gap: 12px">
+<div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px">
+<div style="grid-column: span 2; display: flex; flex-direction: column; gap: 4px"><label for="a-n" style="font-size: 12px; font-weight: 600">Customer name</label><input id="a-n" placeholder="Anitha R" style="height: 36px; box-sizing: border-box; border: 1px solid #D1D5DB; border-radius: 8px; padding: 0 10px; font: inherit; font-size: 15px"></div>
+<div style="display: flex; flex-direction: column; gap: 4px"><label for="a-p" style="font-size: 12px; font-weight: 600">Phone</label><input id="a-p" placeholder="98450 12345" style="height: 36px; box-sizing: border-box; border: 1px solid #D1D5DB; border-radius: 8px; padding: 0 10px; font: inherit; font-size: 15px; min-width: 0"></div>
+<div style="display: flex; flex-direction: column; gap: 4px"><label for="a-pin" style="font-size: 12px; font-weight: 600">Pin code</label><input id="a-pin" placeholder="600042" style="height: 36px; box-sizing: border-box; border: 1px solid #D1D5DB; border-radius: 8px; padding: 0 10px; font: inherit; font-size: 15px; min-width: 0"></div>
+<div style="grid-column: span 2; display: flex; flex-direction: column; gap: 4px"><label for="a-ad" style="font-size: 12px; font-weight: 600">Address</label><input id="a-ad" placeholder="12, 4th Cross, Lake View Layout" style="height: 36px; box-sizing: border-box; border: 1px solid #D1D5DB; border-radius: 8px; padding: 0 10px; font: inherit; font-size: 15px"></div>
+<div style="display: flex; flex-direction: column; gap: 4px"><label for="a-m" style="font-size: 12px; font-weight: 600">Machine model</label><input id="a-m" placeholder="Washer FL-7" style="height: 36px; box-sizing: border-box; border: 1px solid #D1D5DB; border-radius: 8px; padding: 0 10px; font: inherit; font-size: 15px; min-width: 0"></div>
+<div style="display: flex; flex-direction: column; gap: 4px"><label for="a-s" style="font-size: 12px; font-weight: 600">Serial no.</label><input id="a-s" placeholder="Optional" style="height: 36px; box-sizing: border-box; border: 1px solid #D1D5DB; border-radius: 8px; padding: 0 10px; font: inherit; font-size: 15px; min-width: 0"></div>
+<div style="display: flex; flex-direction: column; gap: 4px"><label for="a-d" style="font-size: 12px; font-weight: 600">Date of purchase</label><input id="a-d" placeholder="Optional" style="height: 36px; box-sizing: border-box; border: 1px solid #D1D5DB; border-radius: 8px; padding: 0 10px; font: inherit; font-size: 15px; min-width: 0"></div>
+<div style="display: flex; flex-direction: column; gap: 4px"><label for="a-c" style="font-size: 12px; font-weight: 600">Customer ID</label><input id="a-c" placeholder="Optional" style="height: 36px; box-sizing: border-box; border: 1px solid #D1D5DB; border-radius: 8px; padding: 0 10px; font: inherit; font-size: 15px; min-width: 0"></div>
+</div>
+<div style="border: 1px solid #E5E7EB; border-radius: 12px; overflow: hidden">
+<div style="display: flex; justify-content: space-between; padding: 8px 12px; background: #F3F4F6; font-size: 12px; font-weight: 600; color: #374151"><span>Particulars</span><span>Amount (₹)</span></div>
+<div style="display: flex; justify-content: space-between; padding: 8px 12px; font-size: 15px; border-top: 1px solid #E5E7EB"><span>Drum bearing kit</span><span>1,500</span></div>
+<div style="display: flex; justify-content: space-between; padding: 8px 12px; font-size: 15px; border-top: 1px solid #E5E7EB"><span>Inlet hose</span><span>500</span></div>
+<button type="button" style="width: 100%; height: 44px; border: 0; border-top: 1px solid #E5E7EB; background: #FFFFFF; color: #1E3A8A; font: inherit; font-size: 14px; font-weight: 600; display: flex; align-items: center; justify-content: center; gap: 6px"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"></path></svg>Add item</button>
+<div style="display: flex; justify-content: space-between; align-items: baseline; padding: 12px; background: #E0E7FF"><div style="display: flex; flex-direction: column; gap: 2px"><span style="font-size: 13px; font-weight: 600">Total</span><span style="font-size: 12px; color: #374151">Rupees two thousand only</span></div><span style="font-size: 22px; font-weight: 700; color: #1E3A8A">₹2,000</span></div>
+</div>
+<div style="display: flex; flex-direction: column; gap: 6px">
+<span style="font-size: 12px; font-weight: 600">Payment mode</span>
+<div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px">
+<button type="button" style="height: 44px; border: 1px solid #D1D5DB; border-radius: 8px; background: #FFFFFF; font: inherit; font-size: 15px; color: #111827">Cash</button>
+<button type="button" aria-pressed="true" style="height: 44px; border: 2px solid #1E3A8A; border-radius: 8px; background: #E0E7FF; font: inherit; font-size: 15px; font-weight: 600; color: #1E3A8A">UPI</button>
+<button type="button" style="height: 44px; border: 1px solid #D1D5DB; border-radius: 8px; background: #FFFFFF; font: inherit; font-size: 15px; color: #111827">Cheque</button>
+</div>
+</div>
+<button type="button" style="height: 50px; border: 0; border-radius: 10px; background: #1E3A8A; color: #FFFFFF; font: inherit; font-size: 16px; font-weight: 600; display: flex; align-items: center; justify-content: center; gap: 8px"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12v7a1 1 0 001 1h14a1 1 0 001-1v-7M16 6l-4-4-4 4M12 2v13"></path></svg>Save and share PDF</button>
+<button type="button" style="height: 44px; border: 1px solid #D1D5DB; border-radius: 10px; background: #FFFFFF; color: #374151; font: inherit; font-size: 14px; font-weight: 500">Mark call done, no bill</button>
+</div>
+</div>
+
+</div>
+</div>
+
+
+</body>
+</html>

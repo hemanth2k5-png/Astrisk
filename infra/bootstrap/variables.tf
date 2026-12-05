@@ -1,0 +1,55 @@
+variable "project" {
+  description = "Project name, used as a prefix for every resource."
+  type        = string
+  default     = "astrisk"
+}
+
+variable "environment" {
+  description = "Environment this AWS account hosts. One account per environment."
+  type        = string
+
+  validation {
+    condition     = contains(["dev", "prod"], var.environment)
+    error_message = "environment must be \"dev\" or \"prod\"."
+  }
+}
+
+variable "aws_region" {
+  description = "AWS region for all regional resources."
+  type        = string
+  default     = "ap-south-1"
+}
+
+variable "github_repository" {
+  description = "GitHub repository allowed to assume the CI roles, as owner/name."
+  type        = string
+  default     = "hemanth2k5-png/Astrisk"
+}
+
+variable "create_github_oidc_provider" {
+  description = "Set false if this account already has the GitHub OIDC provider (only one is allowed per account)."
+  type        = bool
+  default     = true
+}
+
+variable "budget_alert_emails" {
+  description = "Email addresses that receive budget alerts. Keep in terraform.tfvars (git-ignored)."
+  type        = list(string)
+
+  validation {
+    condition     = length(var.budget_alert_emails) > 0
+    error_message = "Provide at least one budget alert email."
+  }
+}
+
+variable "budget_warning_usd" {
+  description = "Actual monthly spend that triggers a warning email (about Rs 200)."
+  type        = number
+  default     = 2.5
+}
+
+variable "budget_limit_usd" {
+  description = "Monthly budget limit (about Rs 500). Alerts on actual and forecast spend."
+  type        = number
+  default     = 6
+}

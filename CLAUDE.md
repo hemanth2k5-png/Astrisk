@@ -1,0 +1,278 @@
+# Astrisk — project handoff for Claude Code
+
+Astrisk is a mobile-first billing and invoice app for small field-service businesses. Workers create bills on their phones at the customer's home and share them as PDFs; admins see every bill and call.
+
+This file is the single source of truth for requirements, decisions and architecture agreed during the planning phase. Read it fully before doing anything.
+
+---
+
+## 1. Current status
+
+| Phase | Status |
+|---|---|
+| Requirements discovery | Done, approved by the owner |
+| Architecture | Drafted and agreed at a high level (section 7) |
+| UI direction | Chosen: "Carbon Copy" (section 9) |
+| Detailed implementation plan | **Not written yet. This is the next step.** |
+| Code | None yet |
+
+**Do not start writing application code until the implementation plan (section 14) has been written and the owner has explicitly approved it.**
+
+---
+
+## 2. How to work with the owner
+
+- The owner, Hemanth Sai C, is a junior cloud engineer. He is strong on Terraform, GitHub Actions (OIDC), IAM, CloudWatch and incident handling. He has little frontend experience and wants the frontend fully generated.
+- Explain decisions briefly and plainly. Be honest about risks and trade-offs; don't over-engineer.
+- Ask one focused question at a time when something is genuinely undecided. Never assume something marked open or parked below.
+- Keep replies short; he is cost- and credit-conscious.
+- He discloses AI assistance in his repos. Keep that disclosure in the README.
+
+---
+
+## 3. Hard rules (public repository)
+
+This repo is **public** and is a portfolio piece.
+
+1. **Never commit the client's business name, address, phone numbers, logo or any real customer data.** Business details are runtime configuration, stored outside the repo (e.g. SSM Parameter Store or a settings record in the database).
+2. **Never commit secrets.** No AWS keys, passwords or tokens. CI uses GitHub OIDC roles only. Enable GitHub secret scanning and push protection.
+3. **Fake data only** in code, tests, seeds, screenshots and the dev environment.
+4. Keep the app name generic: **Astrisk**. The client's name appears only via configuration.
+5. **Licensing:** the owner decided on no permissive license (all rights reserved, or a non-commercial source-available license). See open item O1: the repo currently contains an MIT `LICENSE` file that conflicts with this decision.
+
+---
+
+## 4. Context and goals
+
+- **First client:** a small home-appliance service and repair business in India (Tamil Nadu). Workers visit customers' homes, repair appliances, replace parts and collect payment on the spot. Today they write bills by hand in a carbon-copy bill book titled "Invoice cum Receipt".
+- **Version 1 serves only this one business.** Reuse for other small businesses is a possible future step, so business details must be configuration, not hard-coded.
+- **Owner's goals:** (a) a real, deployed system in daily use; (b) a portfolio project for junior cloud engineering roles. Cloud credibility should come from doing simple things properly (IaC, CI/CD, monitoring, backups, least privilege, cost control), not from unnecessary complexity.
+- **Scale:** 5–10 workers, each creating 5–10 bills a day: about 25–100 bills a day, 750–3,000 a month.
+- **Budget:** running costs of about ₹200–500 a month after free credits. The design must cost close to nothing when idle.
+- **Timeline:** no external deadline; the owner sets it. Estimated effort 150–250 hours.
+
+---
+
+## 5. Users and access
+
+There are exactly two roles.
+
+### Worker
+- Logs in with **username and password**, no MFA.
+- Can **create, view and edit only their own bills**, and mark calls as done with no bill.
+- Sees their own work history (section 6.6).
+- Does **not** see the admin summary or other workers' bills.
+- Password reset is done by an admin (no self-service reset, so no email or SMS is needed).
+- Access can be **revoked at any time**, and revocation must take effect **within minutes, even on a phone that is already logged in** (short-lived tokens plus a check that the account is still active on every API request).
+
+### Admin
+- Two admins at launch: the business owner and the developer. **Same role, separate logins**, so the edit log shows who did what.
+- **MFA required** using a free authenticator app (TOTP). No SMS.
+- Can see all bills and calls, search everything, view the summary, cancel bills, export data, and add, reset or revoke worker accounts.
+- Each admin can recover the other's account.
+- There are no managers or other roles.
+
+---
+
+## 6. Functional requirements
+
+### 6.1 Bills
+- A bill has the same fields as the paper bill (section 10). Exact layout and which fields are mandatory are still partly parked (section 13).
+- **Totals and the amount in words are always calculated automatically**, never typed. (The paper sample had a wrong total.)
+- **Workers set prices** on site (instructed to stay below MRP for parts). The owner reviews prices periodically. No product catalogue in v1.
+- The worker selects the **payment mode** on each bill (assumed: Cash, UPI, Cheque).
+- Each bill records which worker created it and when.
+
+### 6.2 Bill numbers
+- Every bill gets a **unique, sequential number** in a fresh series with a digital prefix, e.g. `D-000124`. The prefix itself is not decided yet; make it configuration.
+- Numbers are assigned by the server when the bill is saved (an atomic counter), never reused, including after cancellation.
+
+### 6.3 Editing and the edit log
+- Bill amounts and details **can be edited after creation**.
+- Every change writes a log entry with: bill, field, old value, new value, who, when. Written atomically with the edit.
+- **The app offers no way to edit or delete log entries**, for anyone.
+- Known limit: an AWS admin could alter the database directly. CloudTrail records access; accept and document this.
+- How customers get a corrected bill is parked (the customer may already hold the old PDF). For now: after editing, the worker re-shares the PDF.
+
+### 6.4 Cancellation
+- **Only admins** can cancel a bill. There is no hard delete.
+- A cancelled bill is kept, hidden from normal views, its number is never reused, and the cancellation is logged.
+
+### 6.5 Sharing, PDF and printing
+- Workers send the bill to the customer **as a PDF file** via WhatsApp or Messenger, not as a link.
+- PDFs are **generated on the server on demand** (lightweight Python PDF library in Lambda) and are not stored. They always reflect the current bill.
+- The share button uses the phone's share sheet (Web Share API with files). Fallback for older phones: download the PDF and attach it manually.
+- Bills can also be downloaded and printed.
+- There are **no public bill links**: nothing about customers is reachable without logging in.
+- No automatic SMS or WhatsApp sending (it would break the budget).
+
+### 6.6 Work history (workers)
+- Workers see their own bills and no-bill calls, grouped by day, newest first.
+- Filters: All / Bills / No bill. Search by customer name, phone or bill number.
+- Opening a bill shows a summary with Share PDF, Download, Print and Edit.
+- Edited bills show an "Edited" badge.
+- Workers do not see earnings totals (only admins see the summary). Pending client confirmation.
+
+### 6.7 Calls with no bill
+- Not every call produces a bill (e.g. the customer refuses the service).
+- The worker simply marks a call as **done, no bill**. No customer details or reason are entered.
+- The app automatically records the worker and the time.
+
+### 6.8 Search (admins)
+Search bills by bill number, customer phone, date range, worker and payment mode.
+
+### 6.9 Admin summary
+- Admin-only. Shows total calls (billed and not billed), amount collected, broken down by worker, for a chosen date range (and payment mode where useful).
+- **Calculated from bill and call records** when opened, not stored in logs.
+- No cash-handover tracking.
+
+### 6.10 Export and retention
+- Bills are kept until the business owner decides otherwise.
+- Admins can **export bills** (e.g. CSV) to a local computer, which also acts as an extra backup.
+
+### 6.11 Offline
+- The app is online by default. **No signal is rare.**
+- Offline fallback: the bill is saved on the phone as a draft and gets its number when the phone reconnects. This is acceptable because the PDF can't be sent without internet anyway.
+- Show the worker clearly which drafts haven't synced yet.
+
+### 6.12 Other
+- English only.
+- A small "Built by Hemanth Sai C" credit appears **in the app** (login screen footer), **never on bills**.
+
+---
+
+## 7. Architecture (agreed)
+
+Guiding principle: **pay nothing when idle.** Fully serverless on AWS.
+
+| Layer | Choice | Notes |
+|---|---|---|
+| Region | `ap-south-1` (Mumbai) | Latency; data stays in India |
+| Frontend | Installable web app (PWA): plain HTML, CSS and JavaScript, **no framework, no build step** | Hosted on S3 behind CloudFront. Works on Android and iPhone. Default CloudFront domain is fine (no custom domain needed: only staff see the URL) |
+| API | API Gateway (HTTP API) → **one Lambda running FastAPI** (Python) | One function to deploy, monitor and debug |
+| Database | **DynamoDB** (on-demand) | Free allowance, no idle cost. Design tables and indexes around the access patterns in section 8 |
+| Auth | **Cognito user pool** | Groups `worker` and `admin`; admin-created users only; TOTP MFA required for admins; short access-token lifetime; backend checks the user is still enabled on every request |
+| PDF | Generated in the Lambda on demand | Not stored |
+| Monitoring | CloudWatch alarms → SNS email; CloudTrail; AWS Budgets alerts (around ₹200 and ₹500) | Budget alerts from day one |
+| Backups | DynamoDB point-in-time recovery + admin export | Test a restore at least once |
+| IaC | **Terraform** with S3 remote state and locking (bootstrap stack) | Every resource in code, nothing created by hand in the console |
+| CI/CD | **GitHub Actions with OIDC** (no stored keys) | PR checks: `terraform fmt`, `validate`, TFLint, Checkov, plan with a read-only role, app tests. Deploy to dev automatically; to production only after manual approval |
+
+**Login screen:** whether to use Cognito's hosted login page or a custom login screen in the app is **not decided yet** (open item O3). The chosen UI design shows a custom-styled login.
+
+---
+
+## 8. Data access patterns (to drive the DynamoDB design)
+
+Design the keys and GSIs for these; do not assume SQL-style ad-hoc queries.
+
+1. Get a bill by bill number.
+2. List a worker's own bills and no-bill calls, newest first, by day.
+3. Search a worker's own bills by customer name, phone or bill number.
+4. Admin: list all bills and calls in a date range.
+5. Admin: filter by worker, customer phone, payment mode, date range.
+6. Admin summary: counts and totals by worker for a date range (computed on read; ~3,000 bills/month is small).
+7. Get the edit log for a bill.
+8. Allocate the next bill number atomically.
+9. Exclude cancelled bills from normal views; still retrievable by admins.
+10. Look up whether a user is still active (revocation check).
+
+---
+
+## 9. UI design: "Carbon Copy" (chosen)
+
+Warm paper look with ruled lines, echoing the bill book workers already use. Mobile-first (design width 390 px).
+
+**Visual references:** `docs/design/` (JPGs and static HTML mockups of every screen below, plus the sample PDF bill). They are references, not app code. Logo exploration prompt: `docs/logo-prompt.md`.
+
+- **Colours:** paper `#FBF8F1` (screens), page/background `#EDE7DA`, ink `#1C1917`, muted text `#57534E`, rules/borders `#A8A29E` and `#D6CFC2`, accent rust `#9A3412` (primary actions, selected states, totals).
+- **Type:** Fraunces (serif) for headings, app name and totals; IBM Plex Sans for everything else. Small uppercase letter-spaced labels (11–12 px) for field names.
+- **Fields** are underlined, like the lines on the paper bill. Line items sit in a bordered table with an Amount column.
+- **Buttons:** square-ish (4 px radius), at least 44 px tall. Primary dark ink or rust; secondary outlined.
+- **Icons:** simple inline stroke SVGs. No emoji.
+- Accessible: real `<button>`, `<label>` + `<input>`, text contrast at least 4.5:1.
+
+### Screens designed so far
+1. **Login** — app name, client name (from config) under it, username, password, Sign in, "Forgot your password? Ask your admin to reset it.", credit footer.
+2. **New bill** ("Invoice cum receipt") — "No. assigned on save" + date; customer name, phone, pin code, address, machine model, serial, date of purchase, customer ID; particulars table with "Add item"; auto total and amount in words; payment mode (Cash / UPI / Cheque); **Save and share PDF**; **Mark call done, no bill**.
+3. **My work** (history) — header with worker name, search, filter chips, list grouped by day (name, bill no., payment mode, time, amount, share icon; no-bill calls; "Edited" badge); bottom bar with New bill and No bill.
+4. **Bill detail** — bill summary card, Share PDF, Download, Print, Edit, note that edits are logged.
+
+### Not designed yet
+Admin screens: all bills with search and filters, bill detail with edit log and cancel, summary, worker management (add, reset password, revoke), export.
+
+---
+
+## 10. Bill / PDF content
+
+A5-style portrait page, print-friendly (mostly black on white), matching the paper bill:
+
+- Header: business name, short description, address, phone numbers — **all from configuration**.
+- Bill number (prefix from config), title "Invoice cum Receipt", date.
+- Customer name, phone, address (with pin code), machine model, machine serial, customer ID, date of purchase (blank shown as "—").
+- Particulars table: #, description, amount; total amount in figures and in words ("Rupees two thousand only").
+- Payment mode, "Attended by: <worker name>", note "Goods once sold cannot be taken back." (pending client confirmation), "For <business name>", "Computer-generated bill".
+- No watermark or developer credit on the bill.
+- No manufacturer or brand names on bills.
+
+---
+
+## 11. Environments and accounts
+
+- **Dev:** the owner's AWS account. Fake data only. Stays up afterwards as the public portfolio demo (destroy or scale down between sessions to control cost).
+- **Production:** the client's own AWS account, in the client's name with the client's payment card and MFA on the root user. The owner gets his own IAM admin login with MFA (never the root login).
+- The same Terraform code deploys to both accounts. Real customer data never goes into the dev account.
+- **AWS plan:** the production account must be on the **Paid plan** (the Free plan account closes after 6 months or when credits run out). New-customer Free Tier credits still apply on the Paid plan.
+- Some things don't move with the code (e.g. any verified sender identities); handle per account.
+
+---
+
+## 12. Out of scope for v1
+
+- GST compliance (but don't block adding GSTIN, HSN/SAC codes and tax breakdown later).
+- Multiple businesses (multi-tenancy).
+- Native Android or iOS apps.
+- Automatic SMS or WhatsApp messages.
+- Cash-handover tracking.
+- Product catalogue / fixed price list.
+- Self-service password reset.
+
+---
+
+## 13. Open and parked items
+
+| # | Item | Status |
+|---|---|---|
+| O1 | Repo has an MIT `LICENSE`, which conflicts with the "no permissive license" decision | Owner to decide: remove it or replace it before any code is pushed |
+| O2 | Bill number prefix | Parked (config value) |
+| O3 | Cognito hosted login vs custom login screen | Undecided |
+| O4 | Which bill fields are mandatory | Parked; assume name, phone, at least one line item and payment mode are required |
+| O5 | Payment modes | Assumed Cash, UPI, Cheque |
+| O6 | Labour/visit charges vs parts | Parked; line items are free text for now |
+| O7 | Signatures on the digital bill; keep "goods once sold" note | Parked |
+| O8 | How long after creation a worker can edit a bill | Parked; assume no time limit |
+| O9 | Corrected-bill process for customers who already have the old PDF | Parked |
+| O10 | Whether workers see their own earnings totals | Pending client confirmation; currently no |
+| O11 | Admin screen designs | Not done |
+| O12 | Workers' phones (personal vs business, all have smartphones with data) | Pending client confirmation |
+| O13 | Written agreement with the client: confidentiality, code ownership (client can keep running it), consent to a public repo | Owner to arrange |
+
+---
+
+## 14. Next step: the implementation plan
+
+With the owner, produce a phased implementation plan before any code. It should cover at least:
+
+1. Repo structure (e.g. `infra/`, `backend/`, `frontend/`, `docs/`).
+2. Terraform bootstrap (remote state) and the dev environment.
+3. DynamoDB table and index design from section 8.
+4. Cognito setup (groups, MFA, token lifetimes, revocation).
+5. Backend API endpoints, authorisation rules (workers: own records only), bill numbering, edit log, PDF generation.
+6. Frontend screens (section 9), offline drafts, share sheet.
+7. Admin features: search, summary, cancel, worker management, export.
+8. CI/CD pipeline and production promotion.
+9. Monitoring, alarms, budgets, backups and a restore test.
+10. Testing approach and a cost estimate per month after credits.
+11. Production cut-over in the client's account.
+
+Present the plan, get explicit approval, then build in small, reviewable steps.

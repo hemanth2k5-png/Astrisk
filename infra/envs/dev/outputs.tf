@@ -27,3 +27,8 @@ output "api_url" {
   description = "Base URL of the HTTP API."
   value       = module.api.api_url
 }
+
+output "app_url" {
+  description = "Open this on a phone."
+  value       = "https://${module.frontend.domain_name}"
+}

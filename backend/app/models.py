@@ -1,13 +1,18 @@
 import re
 from datetime import date
 from decimal import Decimal
-from typing import Literal
 
 from pydantic import BaseModel, Field, field_validator
 
+from .config import business
 from .money import to_money
 
-PaymentMode = Literal["Cash", "UPI", "Cheque"]  # open item O5: assumed set
+
+def check_payment_mode(value: str | None) -> str | None:
+    """Allowed modes are configuration (open item O5), not code."""
+    if value is not None and value not in business()["payment_modes"]:
+        raise ValueError("unknown payment mode")
+    return value
 
 
 def normalize_phone(value: str) -> str:
@@ -51,7 +56,12 @@ class BillFields(BaseModel):
     purchase_date: date | None = None
     customer_id: str = Field(default="", max_length=50)
     items: list[LineItem] = Field(min_length=1, max_length=30)
-    payment_mode: PaymentMode
+    payment_mode: str
+
+    @field_validator("payment_mode")
+    @classmethod
+    def check_mode(cls, v: str) -> str:
+        return check_payment_mode(v)
 
     @field_validator("phone")
     @classmethod
@@ -86,7 +96,12 @@ class BillPatch(BaseModel):
     purchase_date: date | None = None
     customer_id: str | None = Field(default=None, max_length=50)
     items: list[LineItem] | None = Field(default=None, min_length=1, max_length=30)
-    payment_mode: PaymentMode | None = None
+    payment_mode: str | None = None
+
+    @field_validator("payment_mode")
+    @classmethod
+    def check_mode(cls, v: str | None) -> str | None:
+        return check_payment_mode(v)
 
     @field_validator("phone")
     @classmethod

@@ -185,3 +185,28 @@ def test_pdf_survives_non_latin_text(table, client, login):
     login("w1")
     no = client.post("/bills", json={**BILL, "customer_name": "தமிழ் Customer"}).json()["bill_no"]
     assert client.get(f"/bills/{no}/pdf").status_code == 200
+
+
+def test_public_config_needs_no_login(table, client, login):
+    login(None)
+    body = client.get("/config").json()
+    assert body["business_name"] and body["payment_modes"] == ["Cash", "UPI", "Cheque"]
+
+
+def test_payment_modes_and_bill_text_come_from_config(table, client, login, monkeypatch):
+    from app import config, pdf
+
+    custom = {
+        **config._PLACEHOLDER_BUSINESS,
+        "payment_modes": ["Cash", "Card"],
+        "bill_title": "Tax Bill",
+        "bill_note": "Thanks!",
+    }
+    monkeypatch.setattr(config, "business", lambda: custom)
+    monkeypatch.setattr("app.models.business", lambda: custom)
+    monkeypatch.setattr(pdf, "business", lambda: custom)
+    setup_users(table)
+    login("w1")
+    assert client.post("/bills", json={**BILL, "payment_mode": "UPI"}).status_code == 422
+    no = client.post("/bills", json={**BILL, "payment_mode": "Card"}).json()["bill_no"]
+    assert client.get(f"/bills/{no}/pdf").status_code == 200

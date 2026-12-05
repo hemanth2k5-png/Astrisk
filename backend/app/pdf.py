@@ -47,7 +47,7 @@ def render_bill(bill: dict) -> bytes:
 
     # Title, number, date
     pdf.set_font("Helvetica", "B", 11)
-    pdf.cell(width, 6, "Invoice cum Receipt", align="C", new_x="LMARGIN", new_y="NEXT")
+    pdf.cell(width, 6, _t(biz["bill_title"]), align="C", new_x="LMARGIN", new_y="NEXT")
     pdf.set_font("Helvetica", "", 9)
     pdf.cell(width / 2, 5, _t(f"No: {bill['bill_no']}"))
     pdf.cell(width / 2, 5, _t(f"Date: {_fmt_date(bill['created_at'])}"), align="R", new_x="LMARGIN", new_y="NEXT")
@@ -100,7 +100,8 @@ def render_bill(bill: dict) -> bytes:
     pdf.cell(width, 5, _t(f"Payment mode: {bill['payment_mode']}"), new_x="LMARGIN", new_y="NEXT")
     pdf.cell(width, 5, _t(f"Attended by: {bill.get('worker_name') or '-'}"), new_x="LMARGIN", new_y="NEXT")
     pdf.set_font("Helvetica", "", 7)
-    pdf.cell(width, 4, "Goods once sold cannot be taken back.", new_x="LMARGIN", new_y="NEXT")  # O7: pending client
+    if biz.get("bill_note"):
+        pdf.multi_cell(width, 4, _t(biz["bill_note"]), new_x="LMARGIN", new_y="NEXT")
     pdf.ln(3)
     pdf.set_font("Helvetica", "B", 9)
     pdf.cell(width, 5, _t(f"For {biz['name']}"), align="R", new_x="LMARGIN", new_y="NEXT")

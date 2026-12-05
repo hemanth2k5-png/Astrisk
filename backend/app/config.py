@@ -18,6 +18,10 @@ _PLACEHOLDER_BUSINESS = {
     "address": "1 Example Street, Sampletown",
     "phones": ["00000 00000"],
     "bill_prefix": "D-",
+    # Bill customisation (per company, set in the SSM parameter)
+    "bill_title": "Invoice cum Receipt",
+    "bill_note": "",
+    "payment_modes": ["Cash", "UPI", "Cheque"],
 }
 
 

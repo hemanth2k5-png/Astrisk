@@ -159,6 +159,15 @@ resource "aws_apigatewayv2_integration" "lambda" {
   payload_format_version = "2.0"
 }
 
+# The login screen needs the business name before anyone has signed in. The app
+# returns only that, the payment modes and the bill title: no customer data.
+resource "aws_apigatewayv2_route" "public_config" {
+  api_id             = aws_apigatewayv2_api.http.id
+  route_key          = "GET /config"
+  target             = "integrations/${aws_apigatewayv2_integration.lambda.id}"
+  authorization_type = "NONE"
+}
+
 resource "aws_apigatewayv2_route" "proxy" {
   api_id             = aws_apigatewayv2_api.http.id
   route_key          = "ANY /{proxy+}"

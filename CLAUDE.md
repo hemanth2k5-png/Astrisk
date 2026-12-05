@@ -14,8 +14,8 @@ This file is the single source of truth for requirements, decisions and architec
 | Architecture | Drafted and agreed at a high level (section 7) |
 | UI direction | Chosen: "Carbon Copy" (section 9) |
 | Implementation plan | Agreed in conversation, built phase by phase (see `infra/envs/dev/main.tf` header). Not yet written up as a document |
-| Phases 0-4 | Done: repo and bootstrap, CI/CD, DynamoDB and Cognito, worker API |
-| Next | Phase 5 frontend, phase 6 admin features, phase 7 monitoring, then production cut-over |
+| Phases 0-5 | Done: repo and bootstrap, CI/CD, DynamoDB and Cognito, worker API, worker frontend (PWA) with hosting |
+| Next | Phase 6 admin features (also admin TOTP enrolment), phase 7 monitoring, then production cut-over |
 
 ---
 
@@ -157,7 +157,7 @@ Guiding principle: **pay nothing when idle.** Fully serverless on AWS.
 | IaC | **Terraform** with S3 remote state and locking (bootstrap stack) | Every resource in code, nothing created by hand in the console |
 | CI/CD | **GitHub Actions with OIDC** (no stored keys) | PR checks: `terraform fmt`, `validate`, TFLint, Checkov, plan with a read-only role, app tests. Deploy to dev automatically; to production only after manual approval |
 
-**Login screen:** whether to use Cognito's hosted login page or a custom login screen in the app is **not decided yet** (open item O3). The chosen UI design shows a custom-styled login.
+**Login screen:** custom login screen in the app (decided, O3). Signs in with Cognito's username-and-password flow over TLS and handles the TOTP challenge for admins.
 
 ---
 
@@ -226,6 +226,17 @@ A5-style portrait page, print-friendly (mostly black on white), matching the pap
 
 ---
 
+## 11a. Decision: generic app, customised per company (owner, 2026-12-05)
+
+Build the app **generic**; customise it for each company **later, mainly the bill**. So:
+
+- One deployment still serves one business (no multi-tenancy, section 12). Different companies get their own deployment of the same code.
+- Anything company-specific is **configuration, not code**: business details (already in SSM), bill number prefix, payment modes, bill layout and wording (title, notes such as "Goods once sold...", which fields appear, labels), and later tax fields (GSTIN etc.).
+- Do not hard-code the first client's wording, fields or layout in the PDF renderer or the frontend. Today's `pdf.py` and bill form are the generic default template. When a company needs a different bill, add a template/config option rather than forking the code.
+- Customising a bill for a company is a separate task after the generic app works. Do not start it unprompted.
+
+---
+
 ## 12. Out of scope for v1
 
 - GST compliance (but don't block adding GSTIN, HSN/SAC codes and tax breakdown later).
@@ -244,7 +255,7 @@ A5-style portrait page, print-friendly (mostly black on white), matching the pap
 |---|---|---|
 | O1 | Repo has an MIT `LICENSE`, which conflicts with the "no permissive license" decision | Owner to decide: remove it or replace it before any code is pushed |
 | O2 | Bill number prefix | Parked (config value) |
-| O3 | Cognito hosted login vs custom login screen | Undecided |
+| O3 | Cognito hosted login vs custom login screen | **Decided (owner): custom login screen in the app** |
 | O4 | Which bill fields are mandatory | Parked; assume name, phone, at least one line item and payment mode are required |
 | O5 | Payment modes | Assumed Cash, UPI, Cheque |
 | O6 | Labour/visit charges vs parts | Parked; line items are free text for now |

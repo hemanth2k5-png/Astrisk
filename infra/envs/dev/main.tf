@@ -40,4 +40,30 @@ module "api" {
   user_pool_id          = module.auth.user_pool_id
   user_pool_client_id   = module.auth.web_client_id
   business_param_name   = "/${var.project}/${var.environment}/business"
+  cors_origins          = ["https://${module.frontend.domain_name}"]
+}
+
+module "frontend" {
+  source = "../../modules/frontend"
+
+  name_prefix = local.name_prefix
+  source_dir  = "${path.module}/../../../frontend"
+  # The API's address isn't known until after it exists, and it needs this module's
+  # domain for CORS, so the policy allows API Gateway addresses in this region.
+  api_connect_sources = [
+    "https://*.execute-api.${var.aws_region}.amazonaws.com",
+    "https://cognito-idp.${var.aws_region}.amazonaws.com",
+  ]
+}
+
+# Runtime settings for the browser app. Not secrets: they are public identifiers.
+resource "aws_s3_object" "frontend_config" {
+  bucket       = module.frontend.bucket_name
+  key          = "config.json"
+  content_type = "application/json"
+  content = jsonencode({
+    api_url   = module.api.api_url
+    region    = var.aws_region
+    client_id = module.auth.web_client_id
+  })
 }

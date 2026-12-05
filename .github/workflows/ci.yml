@@ -81,12 +81,27 @@ jobs:
 
       - run: pytest -q
 
+  frontend-tests:
+    name: Frontend tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Syntax check and unit tests
+        run: |
+          for f in frontend/js/*.js frontend/js/views/*.js frontend/sw.js; do node --check --input-type=module < "$f"; done
+          node --test frontend/js/
+
   terraform-plan-dev:
     name: Terraform plan (dev, read-only role)
     runs-on: ubuntu-latest
     # Fork PRs get no OIDC token, so only run for branches in this repo.
     if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
-    needs: [terraform-checks, backend-tests]
+    needs: [terraform-checks, backend-tests, frontend-tests]
     permissions:
       contents: read
       id-token: write

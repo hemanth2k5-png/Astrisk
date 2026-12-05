@@ -2,7 +2,7 @@
 
 A mobile-first billing app for field service teams. Workers create, share and print PDF invoices from their phones; admins track every bill and call. Serverless on AWS (Lambda, DynamoDB, Cognito), built with Terraform and GitHub Actions.
 
-> **Status:** early build. Foundation and Terraform bootstrap in progress; no application code yet.
+> **Status:** early build. Infrastructure, worker API and worker app are written; admin features and production cut-over are still to do.
 
 ## Repository layout
 
@@ -10,10 +10,10 @@ A mobile-first billing app for field service teams. Workers create, share and pr
 |---|---|
 | `infra/bootstrap/` | One-time, per-AWS-account stack: Terraform state bucket, GitHub OIDC roles, budget alerts |
 | `infra/envs/dev/` | Dev environment (fake data only) |
-| `infra/modules/` | Reusable Terraform modules (`data`, `auth`) |
+| `infra/modules/` | Reusable Terraform modules (`data`, `auth`, `api`, `frontend`) |
 | `infra/envs/prod/` | Production environment *(later)* |
-| `backend/` | FastAPI API running in a single Lambda *(later)* |
-| `frontend/` | Installable web app (PWA), plain HTML/CSS/JS *(later)* |
+| `backend/` | FastAPI API running in a single Lambda |
+| `frontend/` | Installable web app (PWA), plain HTML/CSS/JS |
 | `docs/` | Design references and documentation |
 
 ## Architecture (summary)

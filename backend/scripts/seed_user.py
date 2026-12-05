@@ -30,7 +30,13 @@ sub = next(a["Value"] for a in created["User"]["Attributes"] if a["Name"] == "su
 idp.admin_set_user_password(UserPoolId=args.pool_id, Username=args.username, Password=password, Permanent=True)
 idp.admin_add_user_to_group(UserPoolId=args.pool_id, Username=args.username, GroupName=args.role)
 boto3.resource("dynamodb", region_name=args.region).Table(args.table).put_item(
-    Item={"pk": f"USER#{sub}", "sk": "META", "active": True, "role": args.role, "display_name": args.name,
-          "username": args.username}
+    Item={
+        "pk": f"USER#{sub}",
+        "sk": "META",
+        "active": True,
+        "role": args.role,
+        "display_name": args.name,
+        "username": args.username,
+    }
 )
 print(f"Created {args.role} {args.username} ({sub})")

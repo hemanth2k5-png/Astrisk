@@ -6,6 +6,7 @@ from mangum import Mangum
 
 from . import db
 from .auth import User
+from .config import business
 from .models import BillCreate, BillPatch
 from .pdf import render_bill
 
@@ -43,6 +44,13 @@ def _summary(item: dict) -> dict:
         "day": item["day"],
         "edited": item["edited"],
     }
+
+
+@app.get("/config")
+def public_config():
+    """Unauthenticated: only what the login screen and form need. No customer data."""
+    biz = business()
+    return {"business_name": biz["name"], "payment_modes": biz["payment_modes"], "bill_title": biz["bill_title"]}
 
 
 @app.get("/me")

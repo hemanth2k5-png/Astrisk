@@ -346,6 +346,7 @@ data "aws_iam_policy_document" "workload_boundary" {
       "cognito-idp:AdminSetUserPassword",
       "cognito-idp:AdminResetUserPassword",
       "cognito-idp:AdminUserGlobalSignOut",
+      "cognito-idp:AdminSetUserMFAPreference",
       "cognito-idp:AdminAddUserToGroup",
       "cognito-idp:AdminRemoveUserFromGroup",
       "cognito-idp:AdminListGroupsForUser",

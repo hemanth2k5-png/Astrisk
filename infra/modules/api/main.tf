@@ -52,6 +52,23 @@ data "aws_iam_policy_document" "lambda" {
     resources = var.table_and_index_arns
   }
 
+  # Admin screens: add workers, reset passwords, switch accounts off, reset an
+  # admin's authenticator. This pool only; no delete, no list-all.
+  statement {
+    sid = "ManageUsers"
+    actions = [
+      "cognito-idp:AdminGetUser",
+      "cognito-idp:AdminCreateUser",
+      "cognito-idp:AdminSetUserPassword",
+      "cognito-idp:AdminDisableUser",
+      "cognito-idp:AdminEnableUser",
+      "cognito-idp:AdminUserGlobalSignOut",
+      "cognito-idp:AdminAddUserToGroup",
+      "cognito-idp:AdminSetUserMFAPreference",
+    ]
+    resources = [var.user_pool_arn]
+  }
+
   statement {
     sid       = "BusinessConfig"
     actions   = ["ssm:GetParameter"]

@@ -38,6 +38,7 @@ module "api" {
   table_name            = module.data.table_name
   table_and_index_arns  = module.data.table_and_index_arns
   user_pool_id          = module.auth.user_pool_id
+  user_pool_arn         = module.auth.user_pool_arn
   user_pool_client_id   = module.auth.web_client_id
   business_param_name   = "/${var.project}/${var.environment}/business"
   cors_origins          = ["https://${module.frontend.domain_name}"]

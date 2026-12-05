@@ -28,6 +28,11 @@ variable "user_pool_id" {
   type        = string
 }
 
+variable "user_pool_arn" {
+  description = "Cognito user pool ARN. The function may manage users in this pool only."
+  type        = string
+}
+
 variable "user_pool_client_id" {
   description = "Cognito app client ID (token audience)."
   type        = string

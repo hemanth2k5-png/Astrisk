@@ -16,3 +16,15 @@ locals {
   # Must match the boundary created by infra/bootstrap; every IAM role here uses it.
   workload_boundary_arn = "arn:aws:iam::${data.aws_caller_identity.current.account_id}:policy/${var.project}-workload-boundary-${var.environment}"
 }
+
+module "data" {
+  source = "../../modules/data"
+
+  name_prefix = local.name_prefix
+}
+
+module "auth" {
+  source = "../../modules/auth"
+
+  name_prefix = local.name_prefix
+}

@@ -7,3 +7,18 @@ output "workload_boundary_arn" {
   description = "Permissions boundary that every IAM role in this environment must use."
   value       = local.workload_boundary_arn
 }
+
+output "table_name" {
+  description = "Main DynamoDB table."
+  value       = module.data.table_name
+}
+
+output "user_pool_id" {
+  description = "Cognito user pool ID."
+  value       = module.auth.user_pool_id
+}
+
+output "web_client_id" {
+  description = "Cognito app client ID for the PWA."
+  value       = module.auth.web_client_id
+}

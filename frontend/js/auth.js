@@ -141,22 +141,38 @@ export async function signOut() {
   }
 }
 
-/** Admin set-up, step 1: ask Cognito for a secret key to type or scan into an authenticator app. */
-export async function startEnrol() {
-  const token = await accessToken();
-  const data = await idp('AssociateSoftwareToken', { AccessToken: token });
-  return data.SecretCode;
+/**
+ * Admin set-up, step 1: the secret key to type or scan into an authenticator app.
+ * Every request to Cognito for a key replaces the previous one, so the key is kept for
+ * this tab session: if the phone reloads the page while the admin is in the authenticator
+ * app, the key they added still matches.
+ */
+let enrolRequest;
+export function startEnrol() {
+  const key = `astrisk.enrol.${session()?.sub}`;
+  const kept = sessionStorage.getItem(key);
+  if (kept) return Promise.resolve(kept);
+  // The router can render this screen twice in a row; two requests would issue two keys,
+  // and the second silently replaces the first.
+  enrolRequest ??= (async () => {
+    const data = await idp('AssociateSoftwareToken', { AccessToken: await accessToken() });
+    sessionStorage.setItem(key, data.SecretCode);
+    return data.SecretCode;
+  })().finally(() => (enrolRequest = null));
+  return enrolRequest;
 }
 
 /** Step 2: prove the app works with a code, then make it required at every sign-in. */
 export async function finishEnrol(code) {
   const token = await accessToken();
+  const wrong = new AuthError('That code is not right. If you added a key earlier, delete it in your app and add the one shown here.');
   try {
     const res = await idp('VerifySoftwareToken', { AccessToken: token, UserCode: code.replace(/\s/g, ''), FriendlyDeviceName: 'Authenticator' });
-    if (res.Status !== 'SUCCESS') throw new AuthError('That code is not right. Try the next one.');
+    if (res.Status !== 'SUCCESS') throw wrong;
   } catch (e) {
-    if (e.code === 'EnableSoftwareTokenMFAException') throw new AuthError('That code is not right. Try the next one.');
+    if (e.code === 'EnableSoftwareTokenMFAException' || e.code === 'CodeMismatchException') throw wrong;
     throw e;
   }
   await idp('SetUserMFAPreference', { AccessToken: token, SoftwareTokenMfaSettings: { Enabled: true, PreferredMfa: true } });
+  sessionStorage.removeItem(`astrisk.enrol.${session()?.sub}`);
 }

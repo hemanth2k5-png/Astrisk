@@ -29,7 +29,7 @@ const users = [
   { id: 'w1', username: 'ravi.k', display_name: 'Ravi K', role: 'worker', active: true },
   { id: 'w2', username: 'meena.t', display_name: 'Meena T', role: 'worker', active: true },
 ];
-let mfaOn = false, mode403 = null, lastCode = '';
+let mfaOn = false, mode403 = null, lastCode = '', assoc = 0;
 const log = [];
 const problems = [];
 
@@ -46,7 +46,8 @@ await page.route('https://cognito-idp.ap-south-1.amazonaws.com/', async (r) => {
   const body = JSON.parse(r.request().postData() || '{}');
   log.push('cognito ' + t);
   const ok = (json) => r.fulfill({ contentType: 'application/x-amz-json-1.1', json });
-  if (t === 'AssociateSoftwareToken') return ok({ SecretCode: 'JBSWY3DPEHPK3PXPIZVT6QHZKLM2WXY4' });
+  // Like real Cognito, every request issues a NEW key that replaces the previous one.
+  if (t === 'AssociateSoftwareToken') return ok({ SecretCode: assoc++ === 0 ? 'JBSWY3DPEHPK3PXPIZVT6QHZKLM2WXY4' : 'ZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZ' });
   if (t === 'VerifySoftwareToken') {
     lastCode = body.UserCode;
     if (body.UserCode !== '123456') return r.fulfill({ status: 400, contentType: 'application/x-amz-json-1.1', json: { __type: 'EnableSoftwareTokenMFAException', message: 'bad' } });
@@ -100,6 +101,12 @@ await step('admin sign-in without authenticator goes to set-up (never to data)',
   const href = await page.getByRole('link', { name: 'Open in authenticator app' }).getAttribute('href');
   if (!href.startsWith('otpauth://totp/') || !href.includes('secret=JBSWY3DPEHPK3PXPIZVT6QHZKLM2WXY4')) throw new Error('bad link ' + href);
   if (log.some((l) => l.startsWith('GET /admin'))) throw new Error('admin data was requested before enrolment');
+});
+await step('reloading during set-up keeps the same key (a new one would silently break the app they just configured)', async () => {
+  await page.reload();
+  await page.getByRole('heading', { name: 'Set up your authenticator' }).waitFor({ timeout: 4000 });
+  await page.getByText('JBSW Y3DP EHPK 3PXP IZVT 6QHZ KLM2 WXY4').waitFor({ timeout: 3000 });
+  if (assoc !== 1) throw new Error('asked Cognito for ' + assoc + ' keys');
 });
 await step('wrong code is rejected, right code turns it on', async () => {
   await page.getByLabel('Code').fill('000000');

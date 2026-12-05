@@ -13,6 +13,7 @@ from pydantic import BaseModel, Field, field_validator
 
 from . import auth, db, idp
 from .auth import Admin
+from .config import business
 from .models import normalize_phone
 from .money import to_money
 from .pdf import render_bill
@@ -46,6 +47,29 @@ def _range(start: date | None, end: date | None, default_days: int = 7) -> tuple
 # --- bills -----------------------------------------------------------------------------
 
 
+def _bill_candidates(term: str, digits: str) -> list[str]:
+    """Ways an admin might type a bill number: as is, capitals, or just the number (124 -> D-000124)."""
+    tries = [term, term.upper()]
+    if digits == term and len(digits) <= 6:
+        tries.append(f"{business()['bill_prefix']}{int(digits):06d}")
+    return list(dict.fromkeys(tries))
+
+
+def _search(term: str, digits: str, start_day: str, end_day: str) -> list[dict]:
+    if not term:
+        return db.list_range(start_day, end_day)
+    for candidate in _bill_candidates(term, digits):
+        bill = db.get_bill(candidate)
+        if bill:
+            return [bill]
+    if digits:  # not a bill number: treat it as a customer phone
+        try:
+            return db.list_by_phone(normalize_phone(digits), start_day, end_day)
+        except ValueError:
+            return []
+    return []
+
+
 @router.get("/bills")
 def list_bills(
     admin: dict = Admin,
@@ -61,16 +85,7 @@ def list_bills(
     term = q.strip()
     digits = re.sub(r"\D", "", term)
 
-    if term and any(c.isalpha() for c in term):  # looks like a bill number, e.g. D-000124
-        bill = db.get_bill(term)
-        items = [bill] if bill else []
-    elif digits:
-        try:
-            items = db.list_by_phone(normalize_phone(digits), start_day, end_day)
-        except ValueError:
-            items = []
-    else:
-        items = db.list_range(start_day, end_day)
+    items = _search(term, digits, start_day, end_day)
 
     rows = []
     for item in items:

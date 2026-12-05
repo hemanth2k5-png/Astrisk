@@ -58,7 +58,9 @@ export function workersView({ me }) {
     if (u.role === 'admin') {
       const mfa = h('button', { class: 'btn outline small', type: 'button', text: 'Reset authenticator' });
       mfa.onclick = () => {
-        if (!confirm(`Reset the authenticator for ${u.display_name}? They must set it up again before they can see any data.`)) return;
+        if (!confirm(`Reset the authenticator for ${u.display_name}? They must set it up again before they can see any data.
+
+If the phone was lost, reset their password too: anyone who knows the password could otherwise set up a new authenticator.`)) return;
         run(mfa, () => api(`/admin/users/${u.id}/reset-authenticator`, { method: 'POST' }), 'Authenticator reset.');
       };
       box.append(mfa);

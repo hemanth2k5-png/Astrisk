@@ -10,6 +10,7 @@ $env:CHROME_PATH = "C:\Program Files\Google\Chrome\Application\chrome.exe"   # i
 ```
 
 - `worker.mjs`: sign in, new bill, share/download, edit, offline drafts and sync, expired token while offline, search, sign out.
-- `admin.mjs`: authenticator set-up (and that no admin data is requested before it), filters, cancel with confirmation, summary, workers, export, a revoked account.
+- `admin.mjs`: authenticator set-up (no admin data is requested before it; a reload keeps the same key), filters, cancel with confirmation, summary, workers, export, a revoked account.
+- `offline.mjs`: with the service worker active and the network fully cut, the app still opens and New bill works.
 
 Not run in CI yet. The mocks stand in for the real API: they prove the screens behave, not that the deployed API answers the same way.

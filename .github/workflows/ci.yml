@@ -93,7 +93,7 @@ jobs:
 
       - name: Syntax check and unit tests
         run: |
-          for f in frontend/js/*.js frontend/js/views/*.js frontend/sw.js; do node --check --input-type=module < "$f"; done
+          find frontend -name '*.js' | while read -r f; do node --check --input-type=module < "$f" || exit 1; done
           node --test frontend/js/
 
   terraform-plan-dev:

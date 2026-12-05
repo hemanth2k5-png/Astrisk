@@ -313,12 +313,12 @@ def test_revoke_guards(world, client, login):
     assert client.post("/admin/users/a2/restore").status_code == 200
 
 
-def test_cannot_revoke_the_last_active_admin(world, client, login, table):
+def test_the_only_active_admin_cannot_switch_themselves_off(world, client, login, table):
     table.update_item(
         Key={"pk": "USER#a2", "sk": "META"}, UpdateExpression="SET active = :f", ExpressionAttributeValues={":f": False}
     )
     login("a1")
-    # a1 is the only active admin. Revoking anyone else who is an admin is impossible; a1 cannot revoke self either.
+    # a1 is the only active admin and may not revoke self. (The separate 'last admin' guard is covered below.)
     assert client.post("/admin/users/a1/revoke").status_code == 400
 
 
@@ -339,3 +339,24 @@ def test_reset_authenticator_is_for_the_other_admin_only(world, client, login):
     assert ("reset_mfa", "a2") in world.calls
     login("a2")
     assert client.get("/admin/bills").json()["detail"] == "authenticator_required"  # must enrol again
+
+
+def test_last_admin_guard_blocks_revoking_the_final_active_admin(world, client, login, table, monkeypatch):
+    """Reaching the 409 needs a caller who is not the target and is not counted as active: simulate a stale record."""
+    from app import db
+
+    real = db.list_users
+    login("a1")
+    # The caller (a1) is active, so "others" would include a1. Hide a1 from the list to model the last-admin case.
+    monkeypatch.setattr(db, "list_users", lambda: [u for u in real() if u["pk"] != "USER#a1"])
+    r = client.post("/admin/users/a2/revoke")
+    assert r.status_code == 409 and "last active admin" in r.json()["detail"]
+
+
+def test_admin_finds_a_bill_however_the_number_is_typed(world, client, login):
+    no = make_bill(client, login, "w1")
+    login("a1")
+    for typed in (no, no.lower(), "1", "000001", " " + no + " "):
+        assert [i["bill_no"] for i in client.get("/admin/bills", params={"q": typed}).json()["items"]] == [no], typed
+    assert client.get("/admin/bills?q=999").json()["items"] == []
+    assert [i["bill_no"] for i in client.get("/admin/bills?q=9876543210").json()["items"]] == [no]  # still a phone

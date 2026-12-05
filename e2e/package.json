@@ -4,7 +4,7 @@
   "type": "module",
   "description": "Browser tests for the web app. They run real Chrome against the real frontend code with the API and Cognito mocked.",
   "scripts": {
-    "test": "node worker.mjs && node admin.mjs"
+    "test": "node worker.mjs && node admin.mjs && node offline.mjs"
   },
   "devDependencies": {
     "playwright-core": "^1.50.0"

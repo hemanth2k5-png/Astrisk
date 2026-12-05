@@ -94,7 +94,7 @@ jobs:
       - name: Syntax check and unit tests
         run: |
           find frontend -name '*.js' | while read -r f; do node --check --input-type=module < "$f" || exit 1; done
-          node --test frontend/js/
+          node --test $(find frontend -name "*.test.mjs")
 
   terraform-plan-dev:
     name: Terraform plan (dev, read-only role)

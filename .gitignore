@@ -53,3 +53,9 @@ Thumbs.db
 
 # --- Claude Code local settings ---
 .claude/settings.local.json
+.build/
+
+node_modules/
+
+# --- Company details for custom bills (real client data: never commit) ---
+/local/

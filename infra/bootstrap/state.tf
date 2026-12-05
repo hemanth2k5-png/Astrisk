@@ -2,6 +2,10 @@
 # Account ID in the name keeps it globally unique without hard-coding anything.
 
 resource "aws_s3_bucket" "tfstate" {
+  #checkov:skip=CKV2_AWS_62:No event notifications needed for a state bucket
+  #checkov:skip=CKV_AWS_144:Cross-region replication not needed; state is small and versioned
+  #checkov:skip=CKV_AWS_18:Access logging is covered by CloudTrail data events if enabled; extra bucket not worth it here
+  #checkov:skip=CKV_AWS_145:SSE-S3 is enough for state; a KMS key adds cost and a dependency for CI roles
   bucket = "${var.project}-tfstate-${local.account_id}-${var.aws_region}"
 
   lifecycle {

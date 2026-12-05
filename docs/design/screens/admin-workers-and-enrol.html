@@ -1,0 +1,73 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Admin · Associates, add associate, authenticator</title>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,700&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono&display=swap" rel="stylesheet">
+<style>
+body{margin:0}a{color:#9A3412}
+.wrap{width:1380px;box-sizing:border-box;padding:40px;background:#EDE7DA;font-family:'IBM Plex Sans',system-ui,sans-serif;color:#1C1917;display:flex;flex-direction:column;gap:24px}
+h1{margin:0;font-family:Fraunces,Georgia,serif;font-size:30px;font-weight:700}
+.lead{margin:0;font-size:15px;color:#57534E}
+.row{display:flex;gap:40px}
+.phone{width:390px;height:844px;box-sizing:border-box;background:#FBF8F1;border:1px solid #D6CFC2;border-radius:36px;overflow:hidden;display:flex;flex-direction:column}
+.bar{padding:28px 20px 12px;border-bottom:2px solid #1C1917;display:flex;flex-direction:column;gap:10px}
+.bar.simple{flex-direction:row;align-items:center;gap:8px;padding:24px 16px 10px}
+.ttl{font-family:Fraunces,Georgia,serif;font-size:24px;font-weight:700}.sub{font-size:12px;color:#57534E}
+.scroll{flex:1;overflow:hidden;padding:12px 20px;display:flex;flex-direction:column;gap:12px}
+.lab{font-size:11px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:#57534E}
+.in{height:42px;box-sizing:border-box;border:1.5px solid #857F79;border-radius:4px;background:#fff;padding:0 12px;font:inherit;font-size:15px;display:flex;align-items:center;color:#57534E}
+.ul{height:36px;border-bottom:1px solid #857F79;font-size:15px;display:flex;align-items:center;padding:0 2px}
+.chips{display:flex;gap:8px;flex-wrap:wrap}
+.chip{height:44px;padding:0 12px;border:1.5px solid #857F79;border-radius:4px;font-size:13px;display:flex;align-items:center}
+.chip.on{background:#1C1917;border-color:#1C1917;color:#FBF8F1;font-weight:600}
+.sel{flex:1;height:44px;border:1.5px solid #857F79;border-radius:4px;background:#fff;padding:0 10px;font-size:14px;display:flex;align-items:center;justify-content:space-between}
+.day{padding:10px 0 4px;font-size:11px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:#57534E}
+.item{display:flex;align-items:center;gap:10px;padding:9px 0;border-bottom:1px solid #D6CFC2}
+.item .m{flex:1;display:flex;flex-direction:column;gap:2px;min-width:0}.item .t{font-size:15px;font-weight:600}.item .d{font-size:12.5px;color:#57534E}
+.amt{font-family:Fraunces,Georgia,serif;font-size:17px;font-weight:700}
+.badge{font-size:11px;font-weight:600;color:#9A3412;border:1px solid #9A3412;border-radius:3px;padding:0 4px;margin-left:4px}
+.badge.gray{color:#57534E;border-color:#57534E}.badge.green{color:#166534;border-color:#166534}
+.strike{text-decoration:line-through;color:#57534E}
+.tabs{display:flex;border-top:2px solid #1C1917;background:#FBF8F1}
+.tab{flex:1;height:58px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;font-size:11.5px;color:#57534E}
+.tab.on{color:#9A3412;font-weight:600;box-shadow:inset 0 3px 0 #9A3412}
+.tab svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.btn{height:48px;border:0;border-radius:4px;font:inherit;font-size:15px;font-weight:600;display:flex;align-items:center;justify-content:center;gap:8px}
+.btn.dark{background:#1C1917;color:#FBF8F1}.btn.rust{background:#9A3412;color:#fff}.btn.out{border:1.5px solid #857F79;background:transparent;font-weight:500;font-size:14px;height:44px}
+.btn.danger{border:1.5px solid #9A3412;background:transparent;color:#9A3412;height:44px;font-size:14px}
+.btns{display:flex;gap:8px}.btns>*{flex:1}
+.card{background:#fff;border:1px solid #D6CFC2;box-shadow:0 2px 8px rgba(28,25,23,.08);padding:14px;display:flex;flex-direction:column;gap:8px}
+.card .top{display:flex;justify-content:space-between;align-items:baseline;border-bottom:1.5px solid #1C1917;padding-bottom:6px}
+.kv{display:grid;grid-template-columns:96px 1fr;gap:4px 10px;font-size:13px}.kv dt{color:#57534E}.kv dd{margin:0}
+.sum{display:flex;justify-content:space-between;align-items:baseline;border-top:1.5px solid #1C1917;padding-top:6px}
+.sum b{font-family:Fraunces,Georgia,serif;font-size:19px;color:#9A3412}
+.log{display:flex;flex-direction:column;gap:6px;font-size:12.5px}.log .e{border-left:3px solid #D6CFC2;padding-left:8px}.log .w{font-size:11px;color:#57534E}
+.warn{border:1.5px solid #9A3412;background:#FFF7ED;padding:12px;display:flex;flex-direction:column;gap:10px;font-size:13.5px}
+.note{font-size:12px;color:#57534E;text-align:center;margin:0}
+.big{font-family:Fraunces,Georgia,serif;font-size:34px;font-weight:700;color:#9A3412;line-height:1}
+.tbl{border:1.5px solid #1C1917;font-size:13.5px}
+.tbl .r{display:grid;grid-template-columns:1.4fr .6fr .6fr 1fr;border-bottom:1px solid #D6CFC2}.tbl .r:last-child{border-bottom:0}
+.tbl .r>*{padding:8px 8px}.tbl .r>*+*{border-left:1px solid #D6CFC2;text-align:right}
+.tbl .h{font-size:11px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;border-bottom:1.5px solid #1C1917}
+.tbl .r.t3{grid-template-columns:1.4fr .6fr 1fr}
+.tbl .f{font-weight:700}
+.key{font-family:'IBM Plex Mono',ui-monospace,Menlo,monospace;font-size:19px;letter-spacing:.08em;background:#fff;border:1.5px dashed #857F79;padding:12px;text-align:center;line-height:1.5}
+.step{display:flex;gap:10px;font-size:14px}.step b{width:24px;height:24px;border-radius:50%;background:#1C1917;color:#FBF8F1;display:flex;align-items:center;justify-content:center;font-size:12px;flex:none}
+.back{width:44px;height:44px;display:flex;align-items:center;justify-content:center}
+.back svg{width:22px;height:22px;fill:none;stroke:#1C1917;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+</style></head><body><div class="wrap"><div><h1>Admin · Associates, add associate, authenticator</h1><p class="lead">Associate management and the one-time authenticator set-up every admin must finish before seeing any data.</p></div><div class="row"><div class="phone"><div class="bar"><div class="row" style="display:flex;justify-content:space-between;align-items:center;gap:0"><div><div class="ttl">Associates</div><div class="sub">Add, reset or switch off accounts</div></div><div class="btn rust" style="height:40px;padding:0 14px;font-size:14px">+ Add associate</div></div></div>
+<div class="scroll" style="gap:0">
+<div class="item" style="flex-wrap:wrap"><div class="m"><span class="t">Ravi K<span class="badge green">ACTIVE</span></span><span class="d">ravi.k · associate</span></div></div>
+<div class="item" style="flex-wrap:wrap"><div class="m"><span class="t">Meena T<span class="badge green">ACTIVE</span></span><span class="d">meena.t · associate</span></div><div style="width:100%;display:flex;flex-direction:column;gap:8px;padding:8px 0 4px"><div class="btns"><div class="btn out">Reset password</div><div class="btn danger">Switch off</div></div><span class="note" style="text-align:left">Switching off signs the phone out within minutes. Bills stay.</span></div></div>
+<div class="item" style="flex-wrap:wrap"><div class="m"><span class="t">Arun S<span class="badge gray">SWITCHED OFF</span></span><span class="d">arun.s · associate</span></div><div class="btn out" style="height:44px;padding:0 14px">Switch on</div></div>
+<div class="item" style="flex-wrap:wrap"><div class="m"><span class="t">Owner admin<span class="badge green">ACTIVE</span></span><span class="d">owner.a · admin · authenticator on</span></div><div class="btn out" style="height:38px;padding:0 12px;font-size:13px">Reset authenticator</div></div>
+<div class="item" style="flex-wrap:wrap"><div class="m"><span class="t">Second admin<span class="badge green">ACTIVE</span></span><span class="d">admin.b · admin · authenticator on</span></div></div>
+</div><div class="tabs"><div class="tab"><svg viewBox="0 0 24 24"><path d="M6 3h12v18l-3-2-3 2-3-2-3 2z"/><path d="M9 8h6M9 12h6"/></svg><span>Bills</span></div><div class="tab"><svg viewBox="0 0 24 24"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg><span>Summary</span></div><div class="tab on"><svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c0-3.5 3-6 6.5-6s6.5 2.5 6.5 6M17 4.5a3.5 3.5 0 010 7M21.5 20c0-2.5-1.5-4.5-3.5-5.5"/></svg><span>Associates</span></div><div class="tab"><svg viewBox="0 0 24 24"><path d="M12 3v12M7 10l5 5 5-5M4 20h16"/></svg><span>Export</span></div></div></div><div class="phone"><div class="bar simple"><div class="back"><svg viewBox="0 0 24 24"><path d="M15 18l-6-6 6-6"/></svg></div><div><div class="ttl" style="font-size:20px">Add associate</div><div class="sub">They sign in with these details</div></div></div>
+<div class="scroll" style="gap:16px"><div style="display:flex;flex-direction:column"><span class="lab">Name on bills</span><div class="ul">Arun S</div></div>
+<div style="display:flex;flex-direction:column"><span class="lab">Username</span><div class="ul">arun.s</div><span class="sub" style="margin-top:3px">Lowercase letters, numbers, dot, dash</span></div>
+<div style="display:flex;flex-direction:column"><span class="lab">Password</span><div class="ul">••••••••••</div><span class="sub" style="margin-top:3px">At least 10 characters with upper and lower case and a number. Tell them in person; they cannot reset it themselves.</span></div>
+<div class="btn dark">Create associate</div></div></div><div class="phone"><div class="bar"><div><div class="ttl">Set up your authenticator</div><div class="sub">Admins sign in with a password and a 6-digit code</div></div></div>
+<div class="scroll" style="gap:16px"><div class="step"><b>1</b><span>Install a free authenticator app (Google Authenticator, Microsoft Authenticator, Authy).</span></div>
+<div class="step"><b>2</b><span>In the app, add an account with this key, or tap the link on your phone.</span></div>
+<div class="key">JBSW Y3DP EHPK 3PXP<br>IZVT 6QHZ KLM2 WXY4</div>
+<div style="text-align:center;font-size:14px"><a href="#">Open in authenticator app</a></div>
+<div class="step"><b>3</b><span>Enter the 6-digit code the app shows.</span></div>
+<div style="display:flex;flex-direction:column"><span class="lab">Code</span><div class="ul" style="font-size:20px;letter-spacing:.2em">123456</div></div>
+<div class="btn dark">Turn on</div><p class="note">The key above is an example. Never share your real key.</p></div></div></div></div></body></html>

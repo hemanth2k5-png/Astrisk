@@ -30,6 +30,13 @@ resource "aws_iam_openid_connect_provider" "github" {
   client_id_list = ["sts.amazonaws.com"]
 }
 
+locals {
+  # How GitHub names this repo in the token. Repos with the default setting send "repo:owner/name".
+  # Newer repos use immutable subjects with numeric IDs ("repo:owner@123/name@456"); see
+  # github_subject_prefix. Wrong value = "Not authorized to perform sts:AssumeRoleWithWebIdentity".
+  github_subject_prefix = coalesce(var.github_subject_prefix, "repo:${var.github_repository}")
+}
+
 data "aws_iam_openid_connect_provider" "github" {
   count = var.create_github_oidc_provider ? 0 : 1
 
@@ -58,7 +65,7 @@ data "aws_iam_policy_document" "github_plan_trust" {
     condition {
       test     = "StringEquals"
       variable = "${local.github_oidc_host}:sub"
-      values   = ["repo:${var.github_repository}:pull_request"]
+      values   = ["${local.github_subject_prefix}:pull_request"]
     }
   }
 }
@@ -97,17 +104,19 @@ data "aws_iam_policy_document" "github_plan_deny_data" {
       "logs:StartQuery",
       "logs:GetQueryResults",
       "secretsmanager:GetSecretValue",
-      "lambda:GetFunction", # returns a pre-signed URL to the code package
     ]
     resources = ["*"]
   }
 
-  # Plan needs the state file; nothing else in S3.
+  # Plan needs the state file, and the refresh of the uploaded app files (a HEAD
+  # request that needs GetObject). The web bucket holds only the public app code
+  # from this repo. Reading Lambda code (lambda:GetFunction) is likewise allowed
+  # because the code is public; nothing else in S3 is readable.
   statement {
-    sid           = "DenyObjectReadsExceptState"
+    sid           = "DenyObjectReadsExceptStateAndWebApp"
     effect        = "Deny"
     actions       = ["s3:GetObject", "s3:GetObjectVersion"]
-    not_resources = ["${local.state_bucket_arn}/*"]
+    not_resources = ["${local.state_bucket_arn}/*", "arn:${local.partition}:s3:::${local.name_prefix}-web-*/*"]
   }
 }
 
@@ -139,7 +148,7 @@ data "aws_iam_policy_document" "github_deploy_trust" {
     condition {
       test     = "StringEquals"
       variable = "${local.github_oidc_host}:sub"
-      values   = ["repo:${var.github_repository}:environment:${var.environment}"]
+      values   = ["${local.github_subject_prefix}:environment:${var.environment}"]
     }
   }
 }
@@ -152,6 +161,9 @@ resource "aws_iam_role" "github_deploy" {
 }
 
 data "aws_iam_policy_document" "github_deploy" {
+  #checkov:skip=CKV_AWS_109:Deploy role manages IAM only for astrisk-<env>-* roles that must carry the permissions boundary
+  #checkov:skip=CKV_AWS_111:Write access is scoped by name prefix and region; some services (API Gateway, CloudFront) do not support resource-level scoping
+  #checkov:skip=CKV_AWS_356:Services without resource-level permissions need * (region-restricted by condition where possible)
   # --- Terraform state: this environment's keys only ---
   statement {
     sid       = "StateList"
@@ -320,6 +332,8 @@ resource "aws_iam_role_policy" "github_deploy" {
 # role). Even if a role gets AdministratorAccess attached, it can't exceed this.
 
 data "aws_iam_policy_document" "workload_boundary" {
+  #checkov:skip=CKV_AWS_111:A boundary is a ceiling, not a grant; the roles inside it have narrower policies
+  #checkov:skip=CKV_AWS_356:Log and metric writes do not support resource-level scoping
   statement {
     sid     = "AppData"
     actions = ["dynamodb:*"]
@@ -339,6 +353,7 @@ data "aws_iam_policy_document" "workload_boundary" {
       "cognito-idp:AdminSetUserPassword",
       "cognito-idp:AdminResetUserPassword",
       "cognito-idp:AdminUserGlobalSignOut",
+      "cognito-idp:AdminSetUserMFAPreference",
       "cognito-idp:AdminAddUserToGroup",
       "cognito-idp:AdminRemoveUserFromGroup",
       "cognito-idp:AdminListGroupsForUser",

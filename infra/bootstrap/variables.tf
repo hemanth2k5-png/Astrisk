@@ -26,6 +26,12 @@ variable "github_repository" {
   default     = "hemanth2k5-png/Astrisk"
 }
 
+variable "github_subject_prefix" {
+  description = "How GitHub writes this repo in OIDC tokens, up to the colon before the event. Leave null for repos with the default format (repo:owner/name). For repos using immutable subjects, read it with: gh api repos/<owner>/<name>/actions/oidc/customization/sub (sub_claim_prefix)."
+  type        = string
+  default     = null
+}
+
 variable "create_github_oidc_provider" {
   description = "Set false if this account already has the GitHub OIDC provider (only one is allowed per account)."
   type        = bool
@@ -52,4 +58,22 @@ variable "budget_limit_usd" {
   description = "Monthly budget limit (about Rs 500). Alerts on actual and forecast spend."
   type        = number
   default     = 6
+}
+
+variable "alert_emails" {
+  description = "Email addresses that receive alarm emails. Empty means the budget_alert_emails get them too. Keep in terraform.tfvars (git-ignored)."
+  type        = list(string)
+  default     = []
+}
+
+variable "create_cloudtrail" {
+  description = "Create the account's audit trail. Set false if the account already has one (the first copy of management events is free, a second trail is billed)."
+  type        = bool
+  default     = true
+}
+
+variable "cloudtrail_retention_days" {
+  description = "How long audit logs are kept."
+  type        = number
+  default     = 365
 }

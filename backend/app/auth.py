@@ -4,11 +4,20 @@ The API Gateway JWT authorizer verifies the Cognito access token (signature,
 expiry, audience) before Lambda runs, so the claims below can be trusted. The
 token alone is not enough: every request also reads the user's record, so a
 revoked account is locked out on its next call even with a valid token.
+
+Admin routes need more: the record must say role=admin AND the account must have
+an authenticator app enrolled. Cognito's MFA setting is optional pool-wide (workers
+have none), so the "admins must use MFA" rule is enforced here.
 """
+
+import time
 
 from fastapi import Depends, HTTPException, Request
 
-from . import db
+from . import db, idp
+
+MFA_CACHE_SECONDS = 60
+_mfa_seen: dict[str, float] = {}  # sub -> time we last confirmed an authenticator is enrolled
 
 
 def _claims(request: Request) -> dict:
@@ -27,4 +36,30 @@ def current_user(request: Request) -> dict:
     return {**user, "sub": sub}
 
 
+def has_authenticator(user: dict) -> bool:
+    """True if this admin has TOTP switched on. Only 'yes' is cached, and only briefly."""
+    if time.monotonic() - _mfa_seen.get(user["sub"], -1e9) < MFA_CACHE_SECONDS:
+        return True
+    try:
+        enrolled = bool(user.get("username")) and idp.mfa_enrolled(user["username"])
+    except idp.IdpError as e:
+        raise HTTPException(status_code=503, detail="could not check sign-in settings, try again") from e
+    if enrolled:
+        _mfa_seen[user["sub"]] = time.monotonic()
+    return enrolled
+
+
+def forget_authenticator(sub: str) -> None:
+    _mfa_seen.pop(sub, None)
+
+
+def require_admin(user: dict = Depends(current_user)) -> dict:
+    if user.get("role") != "admin":
+        raise HTTPException(status_code=403, detail="admins only")
+    if not has_authenticator(user):
+        raise HTTPException(status_code=403, detail="authenticator_required")
+    return user
+
+
 User = Depends(current_user)
+Admin = Depends(require_admin)

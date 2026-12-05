@@ -4,13 +4,16 @@ from datetime import date, timedelta
 from fastapi import FastAPI, Query, Response
 from mangum import Mangum
 
-from . import db
+from . import auth, db
+from .admin import router as admin_router
 from .auth import User
 from .config import business
 from .models import BillCreate, BillPatch
 from .pdf import render_bill
+from .views import bill_view, summary
 
 app = FastAPI(title="Astrisk API", docs_url=None, redoc_url=None, openapi_url=None)
+app.include_router(admin_router)
 
 
 @app.exception_handler(db.NotFound)
@@ -23,27 +26,10 @@ async def _conflict(_, exc):
     return Response(status_code=409, content=json.dumps({"detail": str(exc)}), media_type="application/json")
 
 
-def _bill_view(bill: dict) -> dict:
-    view = {k: v for k, v in bill.items() if not k.startswith(("pk", "sk", "gsi"))}
-    view["total"] = f"{view['total']:.2f}"  # money travels as strings, never floats
-    view["items"] = [{"description": i["description"], "amount": f"{i['amount']:.2f}"} for i in view["items"]]
-    return view
-
-
-def _summary(item: dict) -> dict:
-    if item["type"] == "call":
-        return {"type": "call", "id": item["id"], "created_at": item["created_at"], "day": item["day"]}
-    return {
-        "type": "bill",
-        "bill_no": item["bill_no"],
-        "customer_name": item["customer_name"],
-        "phone": item["phone"],
-        "total": f"{item['total']:.2f}",
-        "payment_mode": item["payment_mode"],
-        "created_at": item["created_at"],
-        "day": item["day"],
-        "edited": item["edited"],
-    }
+@app.options("/{path:path}")
+def preflight(path: str):
+    """Browser CORS preflight. API Gateway normally answers it itself; this is the safety net."""
+    return Response(status_code=204)
 
 
 @app.get("/config")
@@ -55,12 +41,16 @@ def public_config():
 
 @app.get("/me")
 def me(user: dict = User):
-    return {"id": user["sub"], "name": user.get("display_name", ""), "role": user.get("role", "worker")}
+    info = {"id": user["sub"], "name": user.get("display_name", ""), "role": user.get("role", "worker")}
+    if info["role"] == "admin":
+        # The app sends admins without an authenticator to the set-up screen.
+        info["authenticator"] = auth.has_authenticator(user)
+    return info
 
 
 @app.post("/bills", status_code=201)
 def create_bill(data: BillCreate, user: dict = User):
-    return _bill_view(db.create_bill(user, data))
+    return bill_view(db.create_bill(user, data))
 
 
 @app.get("/bills")
@@ -95,18 +85,18 @@ def list_bills(
             hit = hit or (digits and digits in item["phone"])
             if not hit:
                 continue
-        result.append(_summary(item))
+        result.append(summary(item))
     return {"items": result}
 
 
 @app.get("/bills/{bill_no}")
 def get_bill(bill_no: str, user: dict = User):
-    return _bill_view(db.get_bill_for(user, bill_no))
+    return bill_view(db.get_bill_for(user, bill_no))
 
 
 @app.patch("/bills/{bill_no}")
 def edit_bill(bill_no: str, patch: BillPatch, user: dict = User):
-    return _bill_view(db.update_bill(user, bill_no, patch))
+    return bill_view(db.update_bill(user, bill_no, patch))
 
 
 @app.get("/bills/{bill_no}/log")
@@ -128,7 +118,7 @@ def bill_pdf(bill_no: str, user: dict = User):
 @app.post("/calls", status_code=201)
 def mark_call(user: dict = User):
     call = db.create_call(user)
-    return _summary(call)
+    return summary(call)
 
 
 handler = Mangum(app, lifespan="off")

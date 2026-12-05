@@ -3,7 +3,8 @@
     python scripts/seed_user.py --pool-id ... --table astrisk-dev-main \
         --username asha --name "Asha (test)" --role worker
 
-Prompts for the password. Admins must also enrol an authenticator app at first sign-in.
+Prompts for the password. Workers can then be added from the app's Workers screen; use this script for the first admins.
+An admin signs in with just the password the first time, and the app then walks them through setting up an authenticator app.
 """
 
 import argparse

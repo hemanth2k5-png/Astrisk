@@ -24,7 +24,21 @@ ruff check . ; ruff format --check .
 | `GET /bills/{no}/pdf` | PDF generated on demand |
 | `POST /calls` | Mark a call done, no bill |
 
-Admin endpoints (all bills, cancel, summary, export, worker management) come in the admin phase.
+## Endpoints (admin)
+
+All need an active admin whose account has an authenticator app enrolled (otherwise 403 `authenticator_required`; the app then shows the set-up screen). Workers always get 403.
+
+| Method and path | Purpose |
+|---|---|
+| `GET /admin/bills?start&end&q&worker&payment_mode&include_cancelled` | Every bill and call, newest first. `q` is a bill number or a phone. Max 93 days |
+| `GET /admin/bills/{no}` · `/log` · `/pdf` | Any bill, its edit log, its PDF (cancelled bills are marked) |
+| `POST /admin/bills/{no}/cancel` | Cancel (logged, never deleted, number never reused) |
+| `GET /admin/summary?start&end&payment_mode` | Money, call counts, by worker, by payment mode. Cancelled bills are left out of money |
+| `GET /admin/export.csv?start&end` | CSV with spreadsheet-formula protection |
+| `GET /admin/users` · `POST /admin/users` | List; add a worker |
+| `POST /admin/users/{id}/password` · `/revoke` · `/restore` · `/reset-authenticator` | Manage accounts. You cannot revoke yourself or the last active admin |
+
+Admins do not edit bills (not in the requirements). Each admin action writes one `audit` line to CloudWatch.
 
 ## Rules enforced here
 
@@ -36,7 +50,7 @@ Admin endpoints (all bills, cancel, summary, export, worker management) come in 
 
 ## Dev bootstrap
 
-Until the admin screens exist, create users with `scripts/seed_user.py` (see its docstring).
+Create the first admins (and any dev worker) with `scripts/seed_user.py`. After that, workers are added from the app.
 
 ## Known limits
 

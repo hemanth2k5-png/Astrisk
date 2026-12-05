@@ -2,7 +2,7 @@
 
 import json
 import uuid
-from datetime import UTC, datetime, timedelta, timezone
+from datetime import UTC, date, datetime, timedelta, timezone
 from decimal import Decimal
 from functools import lru_cache
 
@@ -15,6 +15,7 @@ from .models import BillCreate, BillPatch
 from .money import to_money
 
 IST = timezone(timedelta(hours=5, minutes=30))
+USERS_PARTITION = "USERS"
 
 # Bill fields a worker may edit, in the order they are logged.
 EDITABLE = (
@@ -77,6 +78,39 @@ def _client():
 def get_user(sub: str) -> dict | None:
     """Revocation check: one strongly consistent read per request."""
     return table().get_item(Key={"pk": f"USER#{sub}", "sk": "META"}, ConsistentRead=True).get("Item")
+
+
+def put_user(sub: str, username: str, display_name: str, role: str, active: bool = True) -> dict:
+    """Create the app-side record for a Cognito user. gsi2 lists everyone under one partition."""
+    item = {
+        "pk": f"USER#{sub}",
+        "sk": "META",
+        "type": "user",
+        "sub": sub,
+        "username": username,
+        "display_name": display_name,
+        "role": role,
+        "active": active,
+        "created_at": iso(now()),
+        "gsi2pk": USERS_PARTITION,
+        "gsi2sk": f"{display_name.lower()}#{sub}",
+    }
+    table().put_item(Item=item)
+    return item
+
+
+def set_user_active(sub: str, active: bool) -> None:
+    table().update_item(
+        Key={"pk": f"USER#{sub}", "sk": "META"},
+        UpdateExpression="SET active = :a",
+        ConditionExpression="attribute_exists(pk)",
+        ExpressionAttributeValues={":a": active},
+    )
+
+
+def list_users() -> list[dict]:
+    resp = table().query(IndexName="gsi2", KeyConditionExpression=Key("gsi2pk").eq(USERS_PARTITION))
+    return resp["Items"]
 
 
 # --- bills -----------------------------------------------------------------
@@ -334,3 +368,97 @@ def list_for_worker(sub: str, start_day: str, end_day: str, limit: int = 300) ->
             break
         kwargs["ExclusiveStartKey"] = resp["LastEvaluatedKey"]
     return out[:limit]
+
+
+# --- admin -------------------------------------------------------------------
+
+
+def cancel_bill(admin: dict, bill_no: str) -> dict:
+    """Mark a bill cancelled and log it, in one transaction. Never deletes; the number stays used."""
+    bill = get_bill(bill_no)
+    if not bill:
+        raise NotFound(bill_no)
+    if bill["status"] == "cancelled":
+        raise Conflict("this bill is already cancelled")
+    when = iso(now())
+    tx = [
+        {
+            "Update": {
+                "TableName": settings.table_name,
+                "Key": {"pk": bill["pk"], "sk": "META"},
+                "UpdateExpression": "SET #st = :c, cancelled_at = :t, cancelled_by = :by, #ver = #ver + :one",
+                "ConditionExpression": "#st = :active",
+                "ExpressionAttributeNames": {"#st": "status", "#ver": "version"},
+                "ExpressionAttributeValues": {
+                    ":c": "cancelled",
+                    ":active": "active",
+                    ":t": when,
+                    ":by": admin.get("display_name", ""),
+                    ":one": 1,
+                },
+            }
+        },
+        {
+            "Put": {
+                "TableName": settings.table_name,
+                "Item": {
+                    "pk": bill["pk"],
+                    "sk": f"LOG#{when}#{uuid.uuid4().hex[:8]}",
+                    "type": "log",
+                    "bill_no": bill_no,
+                    "field": "status",
+                    "old": "active",
+                    "new": "cancelled",
+                    "by": admin["sub"],
+                    "by_name": admin.get("display_name", ""),
+                    "at": when,
+                },
+            }
+        },
+    ]
+    try:
+        _client().transact_write_items(TransactItems=tx)
+    except ClientError as e:
+        if e.response["Error"]["Code"] == "TransactionCanceledException":
+            raise Conflict("this bill was just changed; reload and try again") from e
+        raise
+    return get_bill(bill_no)
+
+
+def _query_all(**kwargs) -> list[dict]:
+    items: list[dict] = []
+    while True:
+        resp = table().query(**kwargs)
+        items.extend(resp["Items"])
+        if "LastEvaluatedKey" not in resp:
+            return items
+        kwargs["ExclusiveStartKey"] = resp["LastEvaluatedKey"]
+
+
+def days_between(start_day: str, end_day: str) -> list[str]:
+    start, end = date.fromisoformat(start_day), date.fromisoformat(end_day)
+    return [(start + timedelta(days=n)).isoformat() for n in range((end - start).days + 1)]
+
+
+def list_range(start_day: str, end_day: str) -> list[dict]:
+    """Every bill and call between two IST days (inclusive), newest first. One query per day."""
+    items: list[dict] = []
+    for day in reversed(days_between(start_day, end_day)):
+        items.extend(
+            _query_all(
+                IndexName="gsi2",
+                KeyConditionExpression=Key("gsi2pk").eq(f"DAY#{day}"),
+                ScanIndexForward=False,
+            )
+        )
+    return items
+
+
+def list_by_phone(phone: str, start_day: str, end_day: str) -> list[dict]:
+    lo, _ = day_bounds(start_day)
+    _, hi = day_bounds(end_day)
+    return _query_all(
+        IndexName="gsi3",
+        KeyConditionExpression=Key("gsi3pk").eq(f"PHONE#{phone}") & Key("gsi3sk").between(lo, hi),
+        ScanIndexForward=False,
+    )

@@ -45,6 +45,12 @@ def render_bill(bill: dict) -> bytes:
     pdf.line(10, pdf.get_y(), 10 + width, pdf.get_y())
     pdf.ln(2)
 
+    if bill.get("status") == "cancelled":
+        pdf.set_text_color(185, 28, 28)
+        pdf.set_font("Helvetica", "B", 12)
+        pdf.cell(width, 7, "CANCELLED - NOT VALID", align="C", new_x="LMARGIN", new_y="NEXT")
+        pdf.set_text_color(0, 0, 0)
+
     # Title, number, date
     pdf.set_font("Helvetica", "B", 11)
     pdf.cell(width, 6, _t(biz["bill_title"]), align="C", new_x="LMARGIN", new_y="NEXT")

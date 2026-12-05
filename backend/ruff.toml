@@ -3,3 +3,7 @@ target-version = "py313"
 
 [lint]
 select = ["E", "F", "I", "B", "UP"]
+ignore = ["B008"]  # FastAPI dependencies are declared as default arguments
+
+[lint.per-file-ignores]
+"tests/*" = ["E501"]  # long fixture rows read better on one line

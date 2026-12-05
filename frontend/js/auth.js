@@ -140,3 +140,23 @@ export async function signOut() {
     }
   }
 }
+
+/** Admin set-up, step 1: ask Cognito for a secret key to type or scan into an authenticator app. */
+export async function startEnrol() {
+  const token = await accessToken();
+  const data = await idp('AssociateSoftwareToken', { AccessToken: token });
+  return data.SecretCode;
+}
+
+/** Step 2: prove the app works with a code, then make it required at every sign-in. */
+export async function finishEnrol(code) {
+  const token = await accessToken();
+  try {
+    const res = await idp('VerifySoftwareToken', { AccessToken: token, UserCode: code.replace(/\s/g, ''), FriendlyDeviceName: 'Authenticator' });
+    if (res.Status !== 'SUCCESS') throw new AuthError('That code is not right. Try the next one.');
+  } catch (e) {
+    if (e.code === 'EnableSoftwareTokenMFAException') throw new AuthError('That code is not right. Try the next one.');
+    throw e;
+  }
+  await idp('SetUserMFAPreference', { AccessToken: token, SoftwareTokenMfaSettings: { Enabled: true, PreferredMfa: true } });
+}

@@ -24,6 +24,10 @@ const ICONS = {
   plus: 'M12 5v14M5 12h14',
   share: 'M4 12v7a1 1 0 001 1h14a1 1 0 001-1v-7M16 6l-4-4-4 4M12 2v13',
   close: 'M6 6l12 12M18 6L6 18',
+  bills: 'M6 3h12v18l-3-2-3 2-3-2-3 2zM9 8h6M9 12h6',
+  chart: 'M4 20V10M10 20V4M16 20v-7M22 20H2',
+  people: 'M9 4.5a3.5 3.5 0 100 7 3.5 3.5 0 000-7zM2.5 20c0-3.5 3-6 6.5-6s6.5 2.5 6.5 6M17 4.5a3.5 3.5 0 010 7M21.5 20c0-2.5-1.5-4.5-3.5-5.5',
+  download: 'M12 3v12M7 10l5 5 5-5M4 20h16',
 };
 
 export function icon(name) {
@@ -69,3 +73,12 @@ export function dayLabel(day) {
   const yesterday = new Date(new Date(today + 'T12:00:00Z').getTime() - 864e5).toISOString().slice(0, 10);
   return day === yesterday ? `Yesterday · ${short}` : short;
 }
+
+/** 'YYYY-MM-DD' plus n days (calendar arithmetic, no time zones involved). */
+export const addDays = (day, n) => new Date(new Date(day + 'T12:00:00Z').getTime() + n * 864e5).toISOString().slice(0, 10);
+export const monthStart = (day) => day.slice(0, 8) + '01';
+export const prevMonth = (day) => {
+  const end = addDays(monthStart(day), -1);
+  return { start: monthStart(end), end };
+};
+export const shortDate = (day) => new Date(day + 'T12:00:00Z').toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });

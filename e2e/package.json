@@ -1,0 +1,12 @@
+{
+  "name": "astrisk-e2e",
+  "private": true,
+  "type": "module",
+  "description": "Browser tests for the web app. They run real Chrome against the real frontend code with the API and Cognito mocked.",
+  "scripts": {
+    "test": "node worker.mjs && node admin.mjs"
+  },
+  "devDependencies": {
+    "playwright-core": "^1.50.0"
+  }
+}

@@ -1,13 +1,13 @@
 import { api } from './api.js';
 import { toast } from './ui.js';
 
-async function pdfFile(billNo) {
-  const res = await api(`/bills/${encodeURIComponent(billNo)}/pdf`, { raw: true });
+async function pdfFile(billNo, base) {
+  const res = await api(`${base}/${encodeURIComponent(billNo)}/pdf`, { raw: true });
   const blob = await res.blob();
   return new File([blob], `${billNo}.pdf`, { type: 'application/pdf' });
 }
 
-function saveToDevice(file) {
+export function saveToDevice(file) {
   const url = URL.createObjectURL(file);
   const a = Object.assign(document.createElement('a'), { href: url, download: file.name });
   document.body.append(a);
@@ -17,8 +17,8 @@ function saveToDevice(file) {
 }
 
 /** Phone share sheet with the PDF attached; falls back to a download. */
-export async function sharePdf(billNo) {
-  const file = await pdfFile(billNo);
+export async function sharePdf(billNo, base = '/bills') {
+  const file = await pdfFile(billNo, base);
   if (navigator.canShare?.({ files: [file] })) {
     try {
       await navigator.share({ files: [file], title: billNo });
@@ -32,12 +32,12 @@ export async function sharePdf(billNo) {
   toast('PDF downloaded. Attach it in WhatsApp or Messenger.');
 }
 
-export async function downloadPdf(billNo) {
-  saveToDevice(await pdfFile(billNo));
+export async function downloadPdf(billNo, base = '/bills') {
+  saveToDevice(await pdfFile(billNo, base));
 }
 
-export async function printPdf(billNo) {
-  const file = await pdfFile(billNo);
+export async function printPdf(billNo, base = '/bills') {
+  const file = await pdfFile(billNo, base);
   const url = URL.createObjectURL(file);
   const frame = document.createElement('iframe');
   frame.className = 'sr-only';

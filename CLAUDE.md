@@ -14,8 +14,8 @@ This file is the single source of truth for requirements, decisions and architec
 | Architecture | Drafted and agreed at a high level (section 7) |
 | UI direction | Chosen: "Carbon Copy" (section 9) |
 | Implementation plan | Agreed in conversation, built phase by phase (see `infra/envs/dev/main.tf` header). Not yet written up as a document |
-| Phases 0-5 | Done: repo and bootstrap, CI/CD, DynamoDB and Cognito, worker API, worker frontend (PWA) with hosting |
-| Next | Phase 6 admin features (also admin TOTP enrolment), phase 7 monitoring, then production cut-over |
+| Phases 0-6 | Done: repo and bootstrap, CI/CD, DynamoDB and Cognito, worker API and app, admin screens and API (bills, cancel, summary, export, workers, authenticator set-up) |
+| Next | Phase 7 monitoring, alarms, backups and a restore test; then production cut-over |
 
 ---
 

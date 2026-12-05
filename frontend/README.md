@@ -10,7 +10,8 @@ An installable web app (PWA): plain HTML, CSS and JavaScript modules. No framewo
 | `js/api.js` | Authenticated calls; tells "no signal" apart from "access switched off" |
 | `js/drafts.js` | Bills saved on the phone when offline; each has a `client_id` so a retry can't duplicate |
 | `js/share.js` | Share sheet with the PDF attached, download, print |
-| `js/views/` | Login, My work, bill form (new, draft, edit), bill detail |
+| `js/views/` | Login, My work, bill form (new, draft, edit), bill detail (also used by admins) |
+| `js/views/admin/` | Admin: all bills, summary, workers, export, authenticator set-up |
 | `sw.js` | Offline shell (network first) |
 | `config.json` | **Not in git.** Terraform writes it (API URL, Cognito client ID) |
 
@@ -25,6 +26,7 @@ An installable web app (PWA): plain HTML, CSS and JavaScript modules. No framewo
 
 ```powershell
 node --test js/        # money helpers (amount in words, Indian digit grouping)
+# browser tests: see ../e2e
 ```
 
 ## Running locally
@@ -37,6 +39,8 @@ There is no local server in the repo. Serve this folder with any static server a
 
 The deployed API only allows the CloudFront origin (CORS), so test against the deployed app, or temporarily widen `cors_origins` in dev.
 
-## Not here yet
+## Admins
 
-Admin screens (all bills, summary, worker management, export) arrive in the admin phase. Admins who have not yet enrolled an authenticator app cannot sign in until then.
+The app asks `/me` for the role. Admins get the tab bar (Bills, Summary, Workers, Export) instead of My work, and do not create bills. An admin without an authenticator app is sent to the set-up screen before any admin data is requested. Admin screens need a connection (no offline drafts).
+
+Browser tests live in `../e2e` (see its README).

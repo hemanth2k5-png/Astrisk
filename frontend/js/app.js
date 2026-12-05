@@ -2,6 +2,11 @@ import { ApiError, NetworkError, api, publicConfig } from './api.js';
 import { AuthError, loadConfig, session, signOut } from './auth.js';
 import * as drafts from './drafts.js';
 import { h, toast } from './ui.js';
+import { adminBillsView } from './views/admin/bills.js';
+import { enrolView } from './views/admin/enrol.js';
+import { exportView } from './views/admin/export.js';
+import { summaryView } from './views/admin/summary.js';
+import { addWorkerView, workersView } from './views/admin/workers.js';
 import { detailView, loadBill } from './views/detail.js';
 import { formView } from './views/form.js';
 import { historyView } from './views/history.js';
@@ -47,6 +52,8 @@ async function route() {
     const [, page, id, sub] = location.hash.split('/');
     const arg = id && decodeURIComponent(id);
 
+    if (me.role === 'admin') return await adminRoute(me, page, arg);
+
     if (page === 'new') return show(formView({ biz, mode: { kind: 'new' } }));
     if (page === 'draft') {
       const draft = drafts.get(arg);
@@ -71,6 +78,17 @@ async function route() {
     }
     throw e;
   }
+}
+
+async function adminRoute(me, page, arg) {
+  if (me.authenticator === false) {
+    return show(enrolView({ biz, onSignOut, onDone: () => { user = null; location.hash = '#/'; route(); } }));
+  }
+  if (page === 'bill' && arg) return show(detailView({ biz, bill: await loadBill(arg, { admin: true }), admin: true }));
+  if (page === 'summary') return show(summaryView({ biz }));
+  if (page === 'workers') return show(arg === 'new' ? addWorkerView() : workersView({ me }));
+  if (page === 'export') return show(exportView());
+  return show(adminBillsView({ biz }));
 }
 
 async function onSignOut() {
@@ -105,6 +123,7 @@ async function boot() {
   biz = await publicConfig().catch(() => null);
   trackOnline();
   addEventListener('hashchange', route);
+  addEventListener('astrisk:enrol', () => { user = null; route(); });
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
   await route();
   syncDrafts();

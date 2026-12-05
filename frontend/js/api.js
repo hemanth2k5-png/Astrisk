@@ -34,11 +34,22 @@ export async function api(path, { method = 'GET', body, raw = false } = {}) {
   if (res.status === 401) {
     res = await send(path, { method, body, token: (await refresh()).access });
   }
-  if (res.status === 401 || res.status === 403) {
+  if (res.status === 401) {
     clearSession();
-    throw new AuthError('Your access was switched off. Ask your admin.');
+    throw new AuthError('Please sign in again.');
   }
-  if (!res.ok) throw new ApiError(res.status, describe(res.status, await res.json().catch(() => null)));
+  if (!res.ok) {
+    const data = await res.json().catch(() => null);
+    if (res.status === 403 && data?.detail === 'account is not active') {
+      clearSession(); // switched off by an admin: a valid token no longer helps
+      throw new AuthError('Your access was switched off. Ask your admin.');
+    }
+    if (res.status === 403 && data?.detail === 'authenticator_required') {
+      dispatchEvent(new Event('astrisk:enrol')); // an admin without an authenticator: the app shows the set-up screen
+      throw new ApiError(403, 'Set up your authenticator first.');
+    }
+    throw new ApiError(res.status, describe(res.status, data));
+  }
   return raw ? res : res.json();
 }
 

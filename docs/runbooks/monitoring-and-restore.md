@@ -4,16 +4,17 @@ For whoever is on call. Names use the `dev` environment; swap `prod` for the cli
 
 ## Alerts
 
-Eight CloudWatch alarms email the `astrisk-<env>-alerts` topic when they fire and again when they recover. An idle stack is healthy: missing data is not a problem.
+Nine CloudWatch alarms email the `astrisk-<env>-alerts` topic when they fire and again when they recover. An idle stack is healthy: missing data is not a problem.
 
 | Alarm | Fires when | First thing to check |
 |---|---|---|
-| `lambda-errors` | the API raised an unhandled error | the Lambda log group `/aws/lambda/astrisk-<env>-api`, newest stream |
+| `app-exceptions` | the app hit a bug (an unhandled exception; the user saw a 500) | the log group `/aws/lambda/astrisk-<env>-api`: the traceback sits next to "An error occurred running the application" |
+| `lambda-errors` | the Lambda itself failed: timeout, out of memory, start-up error | same log group; a bug in the app does NOT fire this one, because the app server turns it into a 500 |
 | `lambda-throttles` | Lambda refused requests (concurrency) | account concurrency; a runaway client |
 | `lambda-slow` | a request took over 12 s (timeout is 15 s) | DynamoDB alarms, then the export range (93 days is the most) |
-| `api-5xx` | a client got a server error | same as `lambda-errors`; also a timeout |
-| `api-4xx-spike` | 100 or more 401/403/404/422 in 5 minutes | log lines with the status; many 401s may be someone guessing passwords |
-| `dynamodb-read-throttles`, `dynamodb-write-throttles` | DynamoDB throttled the table or an index | a hot loop; on-demand tables ramp up, so a short burst can recur |
+| `api-5xx` | a client got a server error | same as `app-exceptions`; also a timeout |
+| `api-4xx-spike` | 100 or more 401/403/404/422 in 5 minutes | the API access pattern. Sign-in goes from the browser straight to Cognito and never reaches the API, so a 401 here means a bad or expired token, not a guessed password. Failed sign-ins are visible in Cognito's own logs and the CloudTrail sign-in events |
+| `dynamodb-read-throttles`, `dynamodb-write-throttles` | DynamoDB throttled the table or an index | a hot loop; on-demand tables ramp up, so a short burst can recur. Index (GSI) throttles are not covered by these two alarms |
 | `dynamodb-system-errors` | DynamoDB itself failed requests | the AWS status page; usually clears alone |
 
 Not alarmed: CloudFront (its metrics exist only in us-east-1) and Cognito (no useful metric). Budget emails come from AWS Budgets, set up in `infra/bootstrap`.
@@ -28,9 +29,11 @@ aws cloudwatch set-alarm-state --alarm-name astrisk-dev-lambda-errors --state-va
 
 Record the date in the log at the bottom.
 
+**After the first real traffic**, confirm the API Gateway alarms are reading data (they use the `ApiId` dimension only, and an alarm on a dimension that is not published never fires): `aws cloudwatch list-metrics --namespace AWS/ApiGateway --dimensions Name=ApiId,Value=<api id>` should list `5xx`, `4xx` and `Count`. Do the same for `AWS/DynamoDB` with `Name=TableName,Value=astrisk-<env>-main` and check that `SystemErrors` appears with an `Operation` dimension.
+
 ## Audit trail (CloudTrail)
 
-One trail per account, created by `infra/bootstrap`, logs kept 365 days in the bucket `astrisk-<env>-trail-<account id>`. It records:
+One trail per account, created by `infra/bootstrap`, logs kept 365 days in the bucket `astrisk-audit-<account id>-<region>`. It sits outside the `astrisk-<env>-` name prefix on purpose: the CI deploy role cannot delete or change the logs. It records:
 
 - management events: everything done in the console, CLI and Terraform, including IAM changes and who signed in to AWS;
 - writes to the `astrisk-<env>-main` table: PutItem, UpdateItem, DeleteItem and transactions. This is what backs the promise in CLAUDE.md 6.3 that tampering with the database directly leaves a trace. The app's own writes appear too, so look for a principal that is not the Lambda role.
@@ -59,12 +62,28 @@ An admin then deletes the restored table (the script prints the command). Until 
 
 ## Real recovery
 
-Decide first what was lost.
+Decide first what was lost. In both cases, stop people from creating bills while you work (switch off the associates, or tell them), and keep the latest CSV export and any bill numbers you know customers hold.
 
-- **Some items are wrong or missing** (a bad edit, a script gone wrong): restore to a side table at a time just before the damage, `restore_test.py --at ...`, then copy only the affected items back with the CLI or a short script. The log entries (`LOG#`) are part of the bill's partition, so copy the whole partition `pk = BILL#<number>`. Do not copy the `COUNTER#bill` item back unless you mean to: a lower counter would reuse bill numbers.
-- **The table is gone or unusable:** the Lambda reads `TABLE_NAME` and its IAM policy points at `astrisk-<env>-main`, so the restored table must end up with that name. Turn off deletion protection, delete the damaged table, restore to the original name (`aws dynamodb restore-table-to-point-in-time --source-table-name astrisk-<env>-main --target-table-name astrisk-<env>-main-restored --use-latest-restorable-time` while the damaged table still exists; once it is deleted, use `--source-table-arn` instead, which AWS allows for tables that had point-in-time recovery on, for 35 days after deletion). DynamoDB cannot restore over an existing table, so a restore always targets a new name: if the Lambda must keep using `astrisk-<env>-main`, delete the damaged table first and restore to that name. Then bring Terraform back in line: `terraform state rm module.data.aws_dynamodb_table.main`, `terraform import module.data.aws_dynamodb_table.main astrisk-<env>-main`, `terraform apply` (it re-enables point-in-time recovery, tags and deletion protection).
+**Bill numbers must never go backwards (CLAUDE.md 6.2).** Customers hold PDFs with the numbers already issued. A restore to an earlier time rolls the `COUNTER#bill` item back, and the next bill would reuse a number a customer already has. After any restore to an earlier time, before reopening: find the highest number issued (the newest export, the highest `BILL#` in the live table before the incident, or the table-write events in CloudTrail after the restore point) and set the counter's `n` to at least its numeric part (the next bill gets `n + 1`; `D-000124` means `n = 124`): `aws dynamodb update-item --table-name astrisk-<env>-main --key '{"pk":{"S":"COUNTER#bill"},"sk":{"S":"META"}}' --update-expression "SET n = :n" --expression-attribute-values '{":n":{"N":"124"}}'`. Read the item first to check what it holds now. The rehearsal must also confirm what CloudTrail records for the app's create transaction, because that is the source for numbers issued after the restore point.
 
-This procedure has not been rehearsed. The restore test above proves the data comes back; rehearse the second case on the dev stack before the client depends on it.
+### Some items are wrong or missing (a bad edit, a script gone wrong)
+
+1. Restore to a side table at a time just before the damage: `python backend/scripts/restore_test.py --table astrisk-<env>-main --at <UTC time>`.
+2. Copy only the affected items back with the CLI or a short script. The edit log (`LOG#`) lives in the bill's own partition, so copy the whole partition `pk = BILL#<number>`.
+3. Do not copy `COUNTER#bill` back: a lower counter would reuse bill numbers.
+4. An admin deletes the side table.
+
+### The table is gone or unusable
+
+DynamoDB cannot restore over an existing table: a restore always creates a new table. The Lambda reads `TABLE_NAME` and its IAM policy points at `astrisk-<env>-main`, so the table that ends up serving the app must have that name. In this order:
+
+1. Restore to a side table, `restore_test.py --at <UTC time>` (or without `--at` for the latest point), and check the report. Do not delete anything yet.
+2. Turn off deletion protection on the damaged table (the `deletion_protection` variable of the data module, applied through Terraform), then delete it.
+3. Restore again, this time to the original name. The source is now a deleted table, so give its ARN: `aws dynamodb restore-table-to-point-in-time --source-table-arn <arn of the deleted table> --target-table-name astrisk-<env>-main --use-latest-restorable-time`. Whether and for how long a deleted table can be restored this way, and how it differs from the backup DynamoDB takes when a table is deleted, is to be **confirmed in the DynamoDB documentation during the rehearsal**; do not rely on it until then.
+4. Run `terraform plan`. If it shows only in-place updates (point-in-time recovery, tags, deletion protection), apply it. Only if it wants to create or replace the table, bring it under management: `terraform import module.data.aws_dynamodb_table.main astrisk-<env>-main`, then plan again.
+5. Fix the bill counter as described above, then reopen.
+
+This procedure has not been rehearsed. The restore test proves the data comes back; rehearse the second case on the dev stack, with a spare copy of the data, before the client depends on it.
 
 ## Log
 

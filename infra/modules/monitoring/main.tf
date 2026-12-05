@@ -3,7 +3,7 @@
 #
 # An idle stack produces no data, so missing data counts as healthy. Not covered:
 # CloudFront (its metrics exist only in us-east-1) and Cognito (no useful alarm metric).
-# Eight alarms, inside the 10 free standard alarms.
+# Nine alarms, inside the 10 free standard alarms.
 #
 # Send a test email without breaking anything:
 #   aws cloudwatch set-alarm-state --alarm-name <name> --state-value ALARM --state-reason test
@@ -14,7 +14,7 @@ locals {
   # One row per simple alarm: a single metric, one statistic, one threshold.
   simple_alarms = {
     lambda-errors = {
-      description = "The API Lambda raised an unhandled error. Look at its log group for the traceback."
+      description = "The API Lambda itself failed: timeout, out of memory or a start-up/import error. App bugs are caught by Mangum and show up in app-exceptions and api-5xx, not here."
       namespace   = "AWS/Lambda"
       metric      = "Errors"
       dimensions  = { FunctionName = var.lambda_function_name }
@@ -59,7 +59,7 @@ locals {
       operator    = "GreaterThanOrEqualToThreshold"
     }
     dynamodb-read-throttles = {
-      description = "DynamoDB throttled reads on the main table or an index."
+      description = "DynamoDB throttled reads on the main table (index throttles are not included)."
       namespace   = "AWS/DynamoDB"
       metric      = "ReadThrottleEvents"
       dimensions  = { TableName = var.table_name }
@@ -68,7 +68,7 @@ locals {
       operator    = "GreaterThanOrEqualToThreshold"
     }
     dynamodb-write-throttles = {
-      description = "DynamoDB throttled writes on the main table or an index."
+      description = "DynamoDB throttled writes on the main table (index throttles are not included)."
       namespace   = "AWS/DynamoDB"
       metric      = "WriteThrottleEvents"
       dimensions  = { TableName = var.table_name }
@@ -135,4 +135,37 @@ resource "aws_cloudwatch_metric_alarm" "dynamodb_system_errors" {
 
   alarm_actions = [var.alert_topic_arn]
   ok_actions    = [var.alert_topic_arn]
+}
+
+# Mangum catches an exception in the app, logs it and returns a 500, so the Lambda "Errors"
+# metric stays at 0 for an ordinary bug. This counts the log line it writes.
+resource "aws_cloudwatch_log_metric_filter" "app_exceptions" {
+  name           = "${var.name_prefix}-app-exceptions"
+  log_group_name = "/aws/lambda/${var.lambda_function_name}"
+  pattern        = "\"An error occurred running the application\""
+
+  metric_transformation {
+    name          = "AppExceptions"
+    namespace     = "Astrisk/${var.name_prefix}"
+    value         = "1"
+    default_value = "0"
+  }
+}
+
+resource "aws_cloudwatch_metric_alarm" "app_exceptions" {
+  alarm_name          = "${var.name_prefix}-app-exceptions"
+  alarm_description   = "The app raised an unhandled exception (a bug). The traceback is in the Lambda log group, next to the line 'An error occurred running the application'."
+  namespace           = "Astrisk/${var.name_prefix}"
+  metric_name         = "AppExceptions"
+  statistic           = "Sum"
+  period              = local.five_minutes
+  evaluation_periods  = 1
+  threshold           = 1
+  comparison_operator = "GreaterThanOrEqualToThreshold"
+  treat_missing_data  = "notBreaching"
+
+  alarm_actions = [var.alert_topic_arn]
+  ok_actions    = [var.alert_topic_arn]
+
+  depends_on = [aws_cloudwatch_log_metric_filter.app_exceptions]
 }

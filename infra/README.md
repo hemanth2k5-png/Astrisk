@@ -102,8 +102,8 @@ For production, add a `prod` environment with required reviewers and its own var
 | What | Where | Notes |
 |---|---|---|
 | Alert topic `<project>-<env>-alerts` and its email subscriptions | `infra/bootstrap` (`alerts.tf`) | Here, not in the environment stack, because CI posts the environment's plan on pull requests and an email address would appear in it. Emails default to `budget_alert_emails`; set `alert_emails` to use others. Each address must click the confirmation email |
-| 8 CloudWatch alarms (Lambda, API Gateway, DynamoDB) | `modules/monitoring`, used by `envs/dev` | Email on alarm and on recovery. The topic ARN is built from names, no variable |
-| CloudTrail: management events plus writes to the app table, 365 days in S3 | `infra/bootstrap` (`cloudtrail.tf`) | Per account. `create_cloudtrail = false` if the account already has a trail (a second one is billed) |
+| 9 CloudWatch alarms (Lambda, API Gateway, DynamoDB, app exceptions from the logs) | `modules/monitoring`, used by `envs/dev` | Email on alarm and on recovery. The topic ARN is built from names, no variable |
+| CloudTrail: management events plus writes to the app table, 365 days in S3 | `infra/bootstrap` (`cloudtrail.tf`) | Per account. The bucket is `astrisk-audit-<account>-<region>`, outside the `astrisk-<env>-` prefix, so the CI deploy role cannot touch the logs. `create_cloudtrail = false` if the account already has a trail (a second one is billed) |
 | DynamoDB point-in-time recovery | `modules/data` | 35 days. Restore test and recovery steps: `docs/runbooks/monitoring-and-restore.md` |
 
 Cost: the first management-event trail and the first 10 alarms are free; table-write events, S3 storage and SNS emails come to cents a month at this volume.

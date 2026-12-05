@@ -10,8 +10,10 @@
 # for example) and check that it records the data events above.
 
 locals {
-  trail_name   = "${local.name_prefix}-trail"
-  trail_bucket = "${local.name_prefix}-trail-${local.account_id}"
+  trail_name = "${local.name_prefix}-trail"
+  # Deliberately NOT "<project>-<env>-...": the CI deploy role manages that prefix, and it must not
+  # be able to delete audit logs or change this bucket's policy. The state bucket does the same.
+  trail_bucket = "${var.project}-audit-${local.account_id}-${var.aws_region}"
   trail_arn    = "arn:${local.partition}:cloudtrail:${var.aws_region}:${local.account_id}:trail/${local.trail_name}"
 }
 

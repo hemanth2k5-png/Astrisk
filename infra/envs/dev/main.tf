@@ -4,7 +4,7 @@
 #   Phase 3: data (DynamoDB), auth (Cognito)
 #   Phase 4: api (API Gateway + Lambda)
 #   Phase 5: frontend (S3 + CloudFront)
-#   Phase 7: monitoring (alarms, CloudTrail)
+#   Phase 7: monitoring (alarms here; alert topic and CloudTrail in infra/bootstrap)
 
 data "aws_caller_identity" "current" {}
 
@@ -12,6 +12,10 @@ locals {
   # Every resource in this environment is named "<project>-<env>-..." so the
   # CI deploy role (scoped to that prefix) can manage it.
   name_prefix = "${var.project}-${var.environment}"
+
+  # Created by infra/bootstrap (it holds the email subscriptions, which must not appear in
+  # CI plan comments). Built from names so this stack needs no variable or remote state.
+  alerts_topic_arn = "arn:aws:sns:${var.aws_region}:${data.aws_caller_identity.current.account_id}:${var.project}-${var.environment}-alerts"
 
   # Must match the boundary created by infra/bootstrap; every IAM role here uses it.
   workload_boundary_arn = "arn:aws:iam::${data.aws_caller_identity.current.account_id}:policy/${var.project}-workload-boundary-${var.environment}"
@@ -43,6 +47,16 @@ module "api" {
   business_param_name   = "/${var.project}/${var.environment}/business"
   cors_origins          = ["https://${module.frontend.domain_name}"]
   require_admin_mfa     = false # dev only, while developing. The module default is true: switch this on before the demo is public
+}
+
+module "monitoring" {
+  source = "../../modules/monitoring"
+
+  name_prefix          = local.name_prefix
+  alert_topic_arn      = local.alerts_topic_arn
+  lambda_function_name = module.api.function_name
+  api_id               = module.api.api_id
+  table_name           = module.data.table_name
 }
 
 module "frontend" {

@@ -53,3 +53,21 @@ variable "budget_limit_usd" {
   type        = number
   default     = 6
 }
+
+variable "alert_emails" {
+  description = "Email addresses that receive alarm emails. Empty means the budget_alert_emails get them too. Keep in terraform.tfvars (git-ignored)."
+  type        = list(string)
+  default     = []
+}
+
+variable "create_cloudtrail" {
+  description = "Create the account's audit trail. Set false if the account already has one (the first copy of management events is free, a second trail is billed)."
+  type        = bool
+  default     = true
+}
+
+variable "cloudtrail_retention_days" {
+  description = "How long audit logs are kept."
+  type        = number
+  default     = 365
+}

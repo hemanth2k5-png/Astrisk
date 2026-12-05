@@ -12,3 +12,8 @@ output "lambda_role_name" {
   description = "Name of the Lambda execution role."
   value       = aws_iam_role.lambda.name
 }
+
+output "api_id" {
+  description = "HTTP API ID (the dimension for API Gateway metrics)."
+  value       = aws_apigatewayv2_api.http.id
+}

@@ -32,3 +32,8 @@ output "app_url" {
   description = "Open this on a phone."
   value       = "https://${module.frontend.domain_name}"
 }
+
+output "alarm_names" {
+  description = "Alarms for this environment. Use with aws cloudwatch set-alarm-state to send a test email."
+  value       = module.monitoring.alarm_names
+}

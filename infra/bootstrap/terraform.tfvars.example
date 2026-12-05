@@ -2,5 +2,11 @@
 environment         = "dev"
 budget_alert_emails = ["you@example.com"]
 
+# Who gets alarm emails. Leave out to reuse budget_alert_emails.
+# alert_emails = ["you@example.com"]
+
+# Set false if this account already has a CloudTrail trail (a second one is billed).
+# create_cloudtrail = false
+
 # Set false if this account already has token.actions.githubusercontent.com as an OIDC provider.
 # create_github_oidc_provider = false

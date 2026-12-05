@@ -97,9 +97,26 @@ Repo **Settings → Secrets and variables → Actions → Variables** (these are
 Also: create a GitHub **environment** named `dev` (the deploy role trusts only that), enable secret scanning and push protection, and protect `main` (require the `CI` checks and a PR).
 For production, add a `prod` environment with required reviewers and its own variables.
 
+## Monitoring, audit trail and backups (Phase 7)
+
+| What | Where | Notes |
+|---|---|---|
+| Alert topic `<project>-<env>-alerts` and its email subscriptions | `infra/bootstrap` (`alerts.tf`) | Here, not in the environment stack, because CI posts the environment's plan on pull requests and an email address would appear in it. Emails default to `budget_alert_emails`; set `alert_emails` to use others. Each address must click the confirmation email |
+| 8 CloudWatch alarms (Lambda, API Gateway, DynamoDB) | `modules/monitoring`, used by `envs/dev` | Email on alarm and on recovery. The topic ARN is built from names, no variable |
+| CloudTrail: management events plus writes to the app table, 365 days in S3 | `infra/bootstrap` (`cloudtrail.tf`) | Per account. `create_cloudtrail = false` if the account already has a trail (a second one is billed) |
+| DynamoDB point-in-time recovery | `modules/data` | 35 days. Restore test and recovery steps: `docs/runbooks/monitoring-and-restore.md` |
+
+Cost: the first management-event trail and the first 10 alarms are free; table-write events, S3 storage and SNS emails come to cents a month at this volume.
+
+Apply order matters: `infra/bootstrap` first (it creates the topic), then the environment. Alarms pointed at a topic that does not exist exist but cannot notify.
+
 ## First deploy of the app (dev)
 
-1. Re-apply `infra/bootstrap` if it changed (the plan role gained read access to the public web app files).
+1. Re-apply `infra/bootstrap` (by hand, with admin rights). Three things changed since it was last applied, and one apply covers all of them:
+   - the plan role can read the public web app files and `lambda:GetFunction` (CI plans need it);
+   - the workload boundary allows `cognito-idp:AdminSetUserMFAPreference` (without it "Reset authenticator" returns 502);
+   - the alert topic with its email subscriptions, and the CloudTrail trail (Phase 7). Run `aws cloudtrail describe-trails` first: if the account already has a trail, set `create_cloudtrail = false`.
+   Then click the confirmation link in the email AWS sends to each alert address.
 2. Merge to `main`. The `Deploy dev` workflow tests, builds and applies; the output `app_url` is the address to open on a phone.
 3. Create the first users with `backend/scripts/seed_user.py` (until the admin screens exist).
 4. Admin MFA is on by default in the api module, but dev turns it off (`require_admin_mfa = false` in `envs/dev/main.tf`) while developing. Remove that line (or set `true`) and apply before real use or before showing the demo publicly: admins then have to set up an authenticator app. A new environment gets it on without doing anything.

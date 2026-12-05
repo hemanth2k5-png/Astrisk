@@ -28,3 +28,16 @@ module "auth" {
 
   name_prefix = local.name_prefix
 }
+
+module "api" {
+  source = "../../modules/api"
+
+  name_prefix           = local.name_prefix
+  source_dir            = "${path.module}/../../../backend/build" # run backend/build.sh first
+  workload_boundary_arn = local.workload_boundary_arn
+  table_name            = module.data.table_name
+  table_and_index_arns  = module.data.table_and_index_arns
+  user_pool_id          = module.auth.user_pool_id
+  user_pool_client_id   = module.auth.web_client_id
+  business_param_name   = "/${var.project}/${var.environment}/business"
+}

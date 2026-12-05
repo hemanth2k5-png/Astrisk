@@ -13,10 +13,9 @@ This file is the single source of truth for requirements, decisions and architec
 | Requirements discovery | Done, approved by the owner |
 | Architecture | Drafted and agreed at a high level (section 7) |
 | UI direction | Chosen: "Carbon Copy" (section 9) |
-| Detailed implementation plan | **Not written yet. This is the next step.** |
-| Code | None yet |
-
-**Do not start writing application code until the implementation plan (section 14) has been written and the owner has explicitly approved it.**
+| Implementation plan | Agreed in conversation, built phase by phase (see `infra/envs/dev/main.tf` header). Not yet written up as a document |
+| Phases 0-4 | Done: repo and bootstrap, CI/CD, DynamoDB and Cognito, worker API |
+| Next | Phase 5 frontend, phase 6 admin features, phase 7 monitoring, then production cut-over |
 
 ---
 

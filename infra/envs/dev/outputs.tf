@@ -22,3 +22,8 @@ output "web_client_id" {
   description = "Cognito app client ID for the PWA."
   value       = module.auth.web_client_id
 }
+
+output "api_url" {
+  description = "Base URL of the HTTP API."
+  value       = module.api.api_url
+}

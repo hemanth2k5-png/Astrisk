@@ -58,12 +58,35 @@ jobs:
           quiet: true
           soft_fail: false
 
+  backend-tests:
+    name: Backend lint and tests
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+          cache: pip
+          cache-dependency-path: backend/requirements*.txt
+
+      - run: pip install -r requirements-dev.txt
+
+      - run: ruff check .
+
+      - run: ruff format --check .
+
+      - run: pytest -q
+
   terraform-plan-dev:
     name: Terraform plan (dev, read-only role)
     runs-on: ubuntu-latest
     # Fork PRs get no OIDC token, so only run for branches in this repo.
     if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
-    needs: terraform-checks
+    needs: [terraform-checks, backend-tests]
     permissions:
       contents: read
       id-token: write
@@ -75,6 +98,13 @@ jobs:
         with:
           terraform_version: ${{ env.TF_VERSION }}
           terraform_wrapper: false
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+
+      - name: Build Lambda package
+        run: backend/build.sh
 
       - uses: aws-actions/configure-aws-credentials@v4
         with:

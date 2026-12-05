@@ -5,8 +5,8 @@
 # gsi2       : everything by day (admin lists, filters, summary)
 # gsi3       : bills by customer phone
 
-#checkov:skip=CKV_AWS_119:Customer-managed KMS key not worth the monthly cost; table is encrypted with an AWS-owned key
 resource "aws_dynamodb_table" "main" {
+  #checkov:skip=CKV_AWS_119:Customer-managed KMS key not worth the monthly cost; table is encrypted with an AWS-owned key
   name         = "${var.name_prefix}-main"
   billing_mode = "PAY_PER_REQUEST"
   hash_key     = "pk"

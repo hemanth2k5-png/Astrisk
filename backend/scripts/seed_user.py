@@ -1,0 +1,36 @@
+"""Create a user in Cognito and in the app table (dev bootstrap, before the admin screens exist).
+
+    python scripts/seed_user.py --pool-id ... --table astrisk-dev-main \
+        --username asha --name "Asha (test)" --role worker
+
+Prompts for the password. Admins must also enrol an authenticator app at first sign-in.
+"""
+
+import argparse
+import getpass
+
+import boto3
+
+parser = argparse.ArgumentParser()
+parser.add_argument("--pool-id", required=True)
+parser.add_argument("--table", required=True)
+parser.add_argument("--username", required=True)
+parser.add_argument("--name", required=True, help="display name shown on bills")
+parser.add_argument("--role", choices=["worker", "admin"], default="worker")
+parser.add_argument("--region", default="ap-south-1")
+args = parser.parse_args()
+
+password = getpass.getpass("Password (min 10 chars, upper, lower, number): ")
+idp = boto3.client("cognito-idp", region_name=args.region)
+
+created = idp.admin_create_user(
+    UserPoolId=args.pool_id, Username=args.username, MessageAction="SUPPRESS", TemporaryPassword=password
+)
+sub = next(a["Value"] for a in created["User"]["Attributes"] if a["Name"] == "sub")
+idp.admin_set_user_password(UserPoolId=args.pool_id, Username=args.username, Password=password, Permanent=True)
+idp.admin_add_user_to_group(UserPoolId=args.pool_id, Username=args.username, GroupName=args.role)
+boto3.resource("dynamodb", region_name=args.region).Table(args.table).put_item(
+    Item={"pk": f"USER#{sub}", "sk": "META", "active": True, "role": args.role, "display_name": args.name,
+          "username": args.username}
+)
+print(f"Created {args.role} {args.username} ({sub})")

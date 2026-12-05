@@ -39,6 +39,18 @@ jobs:
         with:
           terraform_version: ${{ env.TF_VERSION }}
 
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+
+      - name: Test backend before deploying it
+        run: |
+          pip install -r backend/requirements-dev.txt
+          (cd backend && pytest -q)
+
+      - name: Build Lambda package
+        run: backend/build.sh
+
       - uses: aws-actions/configure-aws-credentials@v4
         with:
           role-to-assume: ${{ vars.AWS_DEPLOY_ROLE_ARN }}

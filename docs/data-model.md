@@ -12,6 +12,7 @@ Dates and times are stored as ISO-8601 UTC (`2026-01-15T09:30:00Z`). The "day" u
 | Edit-log entry | `BILL#000124` | `LOG#<iso time>#<ulid>` | none | bill, field, old value, new value, who, when. Written in the same transaction as the edit |
 | No-bill call | `CALL#<ulid>` | `META` | gsi1, gsi2 | worker and time only |
 | Bill counter | `COUNTER#bill` | `META` | none | `ADD 1` with `ReturnValues=UPDATED_NEW`; never decremented, so numbers are never reused |
+| Retry guard | `IDEM#<sub>#<client_id>` | `META` | none | maps a phone-generated draft id to its bill number, so a retried save returns the same bill |
 | User status | `USER#<cognito sub>` | `META` | none | `active`, `role`, `display_name`. Checked on every request |
 
 Index keys:

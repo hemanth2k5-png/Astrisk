@@ -72,3 +72,27 @@ From Phase 2 on, dev is applied by CI, not locally.
 ## Cost
 
 Bootstrap resources are effectively free: S3 state is a few KB, IAM and OIDC are free, and the first two AWS budgets are free.
+
+## CI/CD (Phase 2)
+
+Workflows live in `.github/workflows/`:
+
+| Workflow | Trigger | What it does |
+|---|---|---|
+| `ci.yml` | Pull requests | `terraform fmt -check`, `validate` (all stacks), TFLint, Checkov; then `plan` for dev with the read-only role, posted as a PR comment |
+| `deploy-dev.yml` | Push to `main` (infra/backend/frontend paths) | `plan` + `apply` for dev with the deploy role, inside the `dev` GitHub environment |
+
+`infra/bootstrap` is never applied by CI; a human applies it.
+
+### One-time GitHub setup
+
+Repo **Settings → Secrets and variables → Actions → Variables** (these are not secrets):
+
+| Variable | Value (from `terraform output` in `infra/bootstrap`) |
+|---|---|
+| `AWS_PLAN_ROLE_ARN` | `github_plan_role_arn` |
+| `AWS_DEPLOY_ROLE_ARN` | `github_deploy_role_arn` |
+| `TF_STATE_BUCKET` | `state_bucket` |
+
+Also: create a GitHub **environment** named `dev` (the deploy role trusts only that), enable secret scanning and push protection, and protect `main` (require the `CI` checks and a PR).
+For production, add a `prod` environment with required reviewers and its own variables.

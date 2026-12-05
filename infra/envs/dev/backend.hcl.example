@@ -1,0 +1,7 @@
+# Copy to backend.hcl (git-ignored). Bucket name comes from the bootstrap output `state_bucket`.
+# The key must start with "dev/": the CI deploy role can only touch that prefix.
+bucket       = "astrisk-tfstate-<account-id>-ap-south-1"
+key          = "dev/terraform.tfstate"
+region       = "ap-south-1"
+use_lockfile = true
+encrypt      = true

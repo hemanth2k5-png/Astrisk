@@ -1,0 +1,6 @@
+# Copy to terraform.tfvars (git-ignored) and fill in.
+environment         = "dev"
+budget_alert_emails = ["you@example.com"]
+
+# Set false if this account already has token.actions.githubusercontent.com as an OIDC provider.
+# create_github_oidc_provider = false

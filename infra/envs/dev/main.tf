@@ -74,9 +74,10 @@ module "frontend" {
 
 # Runtime settings for the browser app. Not secrets: they are public identifiers.
 resource "aws_s3_object" "frontend_config" {
-  bucket       = module.frontend.bucket_name
-  key          = "config.json"
-  content_type = "application/json"
+  bucket        = module.frontend.bucket_name
+  key           = "config.json"
+  content_type  = "application/json"
+  cache_control = "no-cache"
   content = jsonencode({
     api_url   = module.api.api_url
     region    = var.aws_region

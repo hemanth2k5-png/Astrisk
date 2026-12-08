@@ -116,6 +116,9 @@ resource "aws_s3_object" "files" {
   source       = "${var.source_dir}/${each.value}"
   etag         = filemd5("${var.source_dir}/${each.value}")
   content_type = lookup(local.content_types, reverse(split(".", each.value))[0], "application/octet-stream")
+  # Browsers must check for a new release on every load (a cheap 304 when nothing changed).
+  # Without this they guess a cache lifetime and can mix old CSS/JS with a new index.html.
+  cache_control = "no-cache"
 }
 
 # --- CloudFront ---------------------------------------------------------------------

@@ -15,8 +15,9 @@ This file is the single source of truth for requirements, decisions and architec
 | UI direction | Chosen: "Carbon Copy" (section 9) |
 | Implementation plan | Agreed in conversation, built phase by phase (see `infra/envs/dev/main.tf` header). Not yet written up as a document |
 | Phases 0-6 | Done (admin MFA enforcement is built but switched off until go-live): repo and bootstrap, CI/CD, DynamoDB and Cognito, worker API and app, admin screens and API (bills, cancel, summary, export, workers, authenticator set-up) |
-| Phase 7 | Built, not deployed: alert topic and CloudTrail (bootstrap), 9 alarms (`modules/monitoring`), restore-test script and runbook (`docs/runbooks/monitoring-and-restore.md`). **Pending:** the first real alarm email, the restore test and a rehearsal of a table recovery, none of which can run until dev is deployed |
-| Next | Deploy dev (first CI run), then the production cut-over |
+| Phase 7 | Deployed: alert topic and CloudTrail (bootstrap), 9 alarms (`modules/monitoring`), restore-test script and runbook (`docs/runbooks/monitoring-and-restore.md`). Alert email tested 2026-12-06; restore test passed 2026-12-08 (repeat once real bills exist). **Pending:** a rehearsal of a table recovery |
+| Dev deploy | Deployed 2026-12-08 (CloudFront was blocked by AWS account verification until then; see `docs/issues-log.md`). First admin user not created yet |
+| Next | Test the deployed app with the test users (created 2026-12-08), client answers on the open items, then the production cut-over |
 
 ---
 
@@ -32,7 +33,7 @@ In the app and in documents, the people who create bills are called **associates
 - Explain decisions briefly and plainly. Be honest about risks and trade-offs; don't over-engineer.
 - Ask one focused question at a time when something is genuinely undecided. Never assume something marked open or parked below.
 - Keep replies short; he is cost- and credit-conscious.
-- He discloses AI assistance in his repos. Keep that disclosure in the README.
+- The README's AI-assistance section was removed for now (owner, 2026-12-06). Do not add it back unless asked.
 
 ---
 
@@ -74,7 +75,7 @@ There are exactly two roles.
 ### Admin
 - Two admins at launch: the business owner and the developer. **Same role, separate logins**, so the edit log shows who did what.
 - **MFA required** using a free authenticator app (TOTP). No SMS. **Switched off for now** (owner, 2026-12-05): the enforcement is built and tested but sits behind `require_admin_mfa` (Terraform; the module default is true, the dev environment sets false). Switch it on before the system goes online, in dev as the public demo and in production.
-- Can see all bills and calls, search everything, view the summary, cancel bills, export data, and add, reset or revoke worker accounts.
+- Can see all bills and calls, search everything, view the summary, cancel bills, export data, and add, reset or revoke worker accounts, and create bills for themselves or on behalf of an associate (owner, 2026-12-08).
 - Each admin can recover the other's account.
 - There are no managers or other roles.
 
@@ -192,8 +193,8 @@ Warm paper look with ruled lines, echoing the bill book workers already use. Mob
 
 **Visual references:** `docs/design/` (JPGs and static HTML mockups of every screen below, plus the sample PDF bill). They are references, not app code. Logo exploration prompt: `docs/logo-prompt.md`.
 
-- **Colours:** paper `#FBF8F1` (screens), page/background `#EDE7DA`, ink `#1C1917`, muted text `#57534E`, rules/borders `#A8A29E` and `#D6CFC2`, accent rust `#9A3412` (primary actions, selected states, totals).
-- **Type:** Fraunces (serif) for headings, app name and totals; IBM Plex Sans for everything else. Small uppercase letter-spaced labels (11–12 px) for field names.
+- **Colours:** paper `#FFFDF9` (screens and cards), page/background `#F3EEE4`, ink `#1C1917`, muted text `#57534E`, control borders `#6B6560` (at least 3:1 against paper), decorative rules `#A8A29E` and `#DDD6C9` (never a control edge), placeholder `#6E6862`, accent rust `#9A3412` (primary actions, selected states, totals), rust tint `#FBEDE4` (drafts, pressed states).
+- **Type:** IBM Plex Sans only (weights 400, 500, 600, 700), with tabular numerals on amounts, totals and bill numbers. Field labels are small sentence-case text (13 px, 600, muted), not uppercase.
 - **Fields** are underlined, like the lines on the paper bill. Line items sit in a bordered table with an Amount column.
 - **Buttons:** square-ish (4 px radius), at least 44 px tall. Primary dark ink or rust; secondary outlined.
 - **Icons:** simple inline stroke SVGs. No emoji.
@@ -206,8 +207,8 @@ Warm paper look with ruled lines, echoing the bill book workers already use. Mob
 4. **Bill detail** — bill summary card, Share PDF, Download, Print, Edit, note that edits are logged.
 
 ### Admin screens (designed; references in `docs/design/`)
-Bottom tab bar: Bills, Summary, Workers, Export. Admins do not create bills.
-5. **All bills** (`admin-bills-and-detail`) — search by bill number or phone; date chips; worker and payment filters; "show cancelled"; rows grouped by day, including no-bill calls, with EDITED and CANCELLED badges.
+Bottom tab bar: Bills, Summary, Workers, Export. **Admins can create bills** (owner, 2026-12-08): the form has an "Attended by" list with the admin first and then the active associates. A bill entered for an associate belongs to that associate (their history, their summary totals, they can edit it) and records which admin entered it (`entered_by`). Admin bills need the authenticator when `require_admin_mfa` is on.
+5. **All bills** (`admin-bills-and-detail`) — search by bill number or phone; date chips; worker and payment filters; "show cancelled"; rows grouped by day, including no-bill calls, with "Edited" and "Cancelled" badges.
 6. **Admin bill detail** — the bill card, edit history shown open, Share/Download PDF, Cancel with a confirm step. No reason field is required.
 7. **Summary** (`admin-summary-and-export`) — amount collected, calls billed vs not billed, by worker, by payment mode. Cancelled bills are left out of totals.
 8. **Export** — date range, Download CSV (cancelled bills included and marked).

@@ -29,7 +29,7 @@ const users = [
   { id: 'w1', username: 'ravi.k', display_name: 'Ravi K', role: 'worker', active: true },
   { id: 'w2', username: 'meena.t', display_name: 'Meena T', role: 'worker', active: true },
 ];
-let mfaOn = false, mode403 = null, lastCode = '', assoc = 0;
+let mfaOn = false, mode403 = null, lastCode = '', assoc = 0, lastPost = null, failBillPost = false;
 const log = [];
 const problems = [];
 
@@ -67,6 +67,14 @@ await page.route('https://api.test/**', async (r) => {
   if (p === '/me') return json({ id: 'a1', name: 'Owner Admin', role: 'admin', authenticator: mfaOn });
   if (!mfaOn) return json({ detail: 'authenticator_required' }, 403);
   if (p === '/admin/users' && m === 'GET') return json({ items: users });
+  if (p === '/bills' && m === 'POST') {
+    if (failBillPost) return r.abort('internetdisconnected');
+    const b = JSON.parse(req.postData()); lastPost = b;
+    const who = users.find((x) => x.id === b.attended_by);
+    const created = { ...mk(`D-00000${bills.length + 1}`, b.customer_name, who ? who.display_name : 'Owner Admin', b.attended_by || 'a1', Number(b.items[0].amount).toFixed(2), b.payment_mode), entered_by_name: 'Owner Admin', items: b.items.map((i) => ({ description: i.description, amount: Number(i.amount).toFixed(2) })) };
+    bills.unshift(created);
+    return json(created, 201);
+  }
   if (p === '/admin/users' && m === 'POST') { const b = JSON.parse(req.postData()); users.push({ id: 'n' + users.length, username: b.username, display_name: b.display_name, role: 'worker', active: true }); return json({}, 201); }
   const u = p.match(/^\/admin\/users\/([^/]+)\/(revoke|restore|password|reset-authenticator)$/);
   if (u) { const t = users.find((x) => x.id === u[1]); if (u[2] === 'revoke') t.active = false; if (u[2] === 'restore') t.active = true; return json({ ok: true }); }
@@ -121,7 +129,7 @@ await step('bills list: everyone, calls included, cancelled hidden', async () =>
   await page.getByText('Third Person').waitFor();
   await page.getByText('Second Person').waitFor();
   await page.getByText('Call done, no bill').waitFor();
-  await page.getByText('EDITED').waitFor();
+  await page.getByText('Edited', { exact: true }).waitFor();
   if (await page.getByText('Old Cancelled').count()) throw new Error('cancelled shown by default');
 });
 await step('filters: worker, search, show cancelled', async () => {
@@ -135,7 +143,7 @@ await step('filters: worker, search, show cancelled', async () => {
   await page.getByLabel('Search').fill('');
   await page.getByLabel('Show cancelled bills').check();
   await page.getByText('Old Cancelled').waitFor({ timeout: 3000 });
-  await page.locator('.badge', { hasText: 'CANCELLED' }).waitFor();
+  await page.locator('.badge', { hasText: 'Cancelled' }).waitFor();
   await page.getByLabel('Show cancelled bills').uncheck();
 });
 await step('admin bill detail shows edit history and has no Edit button', async () => {
@@ -167,7 +175,7 @@ await step('workers: list, switch off, add associate', async () => {
   await page.getByRole('heading', { name: 'Associates' }).waitFor();
   await page.getByText('Meena T').first().click();
   await page.getByRole('button', { name: 'Switch off' }).click();
-  await page.locator('.badge', { hasText: 'SWITCHED OFF' }).waitFor({ timeout: 3000 });
+  await page.locator('.badge', { hasText: 'Switched off' }).waitFor({ timeout: 3000 });
   await page.getByRole('button', { name: 'Add associate' }).click();
   await page.getByLabel('Name on bills').fill('Arun S');
   await page.getByLabel('Username').fill('arun.s');
@@ -176,13 +184,64 @@ await step('workers: list, switch off, add associate', async () => {
   await page.getByText('Arun S').first().waitFor({ timeout: 4000 });
 });
 await step('own row has no destructive actions', async () => {
-  await page.getByText('Owner Admin').first().click();
+  await page.locator('.item .t', { hasText: 'Owner Admin' }).click();
   await page.getByText('This is you.').waitFor();
 });
 await step('export downloads a csv named for the range', async () => {
   await page.getByRole('link', { name: 'Export' }).click();
   const [dl] = await Promise.all([page.waitForEvent('download', { timeout: 4000 }), page.getByRole('button', { name: 'Download CSV' }).click()]);
   if (!/^astrisk-bills-\d{4}-\d{2}-\d{2}-\d{4}-\d{2}-\d{2}\.csv$/.test(dl.suggestedFilename())) throw new Error(dl.suggestedFilename());
+});
+await step('admin bills for an associate: Attended by is sent, Entered by is shown', async () => {
+  await page.getByRole('link', { name: 'Bills' }).click();
+  await page.getByRole('heading', { name: 'All bills' }).waitFor();
+  await page.getByRole('button', { name: 'New bill' }).click();
+  await page.locator('#attended option', { hasText: 'Ravi K' }).waitFor({ state: 'attached', timeout: 3000 });
+  await page.locator('#attended').selectOption({ label: 'Ravi K' });
+  await page.getByLabel('Customer name').fill('Admin Entry');
+  await page.getByLabel('Phone').fill('9988776655');
+  await page.getByLabel('Particulars').first().fill('Pump');
+  await page.getByLabel('Amount').first().fill('400');
+  await page.getByRole('button', { name: 'Cash' }).click();
+  await page.getByRole('button', { name: 'Save bill' }).click();
+  await page.getByRole('heading', { name: 'Bill D-000004' }).waitFor({ timeout: 4000 });
+  await page.getByText('Entered by Owner Admin').waitFor();
+  if (lastPost?.attended_by !== 'w1') throw new Error('attended_by sent: ' + JSON.stringify(lastPost?.attended_by));
+});
+await step('account menu names the signed-in admin and signs out', async () => {
+  await page.getByRole('button', { name: 'Back' }).click();
+  await page.getByRole('heading', { name: 'All bills' }).waitFor();
+  await page.getByRole('button', { name: 'Account' }).click();
+  await page.getByText('Signed in as Owner Admin').waitFor();
+  await page.getByRole('button', { name: 'Sign out' }).click();
+  await page.getByRole('heading', { name: 'Sign in' }).waitFor({ timeout: 3000 });
+  await page.getByLabel('Username').fill('owner.a');
+  await page.getByLabel('Password').fill('Passw0rd123');
+  await page.getByRole('button', { name: 'Sign in' }).click();
+  await page.getByRole('heading', { name: 'All bills' }).waitFor({ timeout: 4000 });
+});
+await step('offline admin bill keeps the associate (attended_by) in the draft', async () => {
+  failBillPost = true;
+  await page.getByRole('button', { name: 'New bill' }).click();
+  await page.locator('#attended option', { hasText: 'Ravi K' }).waitFor({ state: 'attached', timeout: 3000 });
+  await page.locator('#attended').selectOption({ label: 'Ravi K' });
+  await page.getByLabel('Customer name').fill('Offline Admin');
+  await page.getByLabel('Phone').fill('9000011111');
+  await page.getByLabel('Particulars').first().fill('Valve');
+  await page.getByLabel('Amount').first().fill('120');
+  await page.getByRole('button', { name: 'Cash' }).click();
+  await page.getByRole('button', { name: 'Save bill' }).click();
+  await page.getByRole('heading', { name: 'All bills' }).waitFor({ timeout: 4000 });
+  await page.locator('.badge', { hasText: 'Not synced' }).waitFor({ timeout: 3000 });
+  const stored = await page.evaluate(() => Object.keys(localStorage).filter((k) => k.startsWith('astrisk.drafts.')).flatMap((k) => JSON.parse(localStorage.getItem(k))));
+  const d = stored.find((x) => x.payload.customer_name === 'Offline Admin');
+  if (!d || d.payload.attended_by !== 'w1' || d.attended_by_name !== 'Ravi K') throw new Error('draft lost the associate: ' + JSON.stringify(d));
+  failBillPost = false;
+  await page.locator('.item', { hasText: 'Offline Admin' }).locator('button.main').click();
+  await page.locator('#attended').waitFor({ timeout: 3000 });
+  await page.waitForFunction(() => document.getElementById('attended')?.value === 'w1', null, { timeout: 3000 });
+  await page.getByRole('button', { name: 'Discard this draft' }).click();
+  await page.getByRole('heading', { name: 'All bills' }).waitFor({ timeout: 3000 });
 });
 await step('lost authenticator mid-session sends the admin back to set-up', async () => {
   mfaOn = false;

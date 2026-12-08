@@ -1,7 +1,7 @@
 import { ApiError, NetworkError, api, publicConfig } from './api.js';
 import { AuthError, loadConfig, session, signOut } from './auth.js';
 import * as drafts from './drafts.js';
-import { h, toast } from './ui.js';
+import { clearToast, h, placeToast, toast } from './ui.js';
 import { adminBillsView } from './views/admin/bills.js';
 import { enrolView } from './views/admin/enrol.js';
 import { exportView } from './views/admin/export.js';
@@ -20,14 +20,21 @@ root.append(banner, screen);
 let biz = null;
 let user = null;
 
+// Each screen starts with its heading focused, so a screen reader announces the new screen.
 const show = (el) => {
   screen.replaceChildren(el);
   window.scrollTo(0, 0);
+  placeToast();
+  const heading = el.querySelector('h1');
+  if (heading) {
+    heading.tabIndex = -1;
+    heading.focus({ preventScroll: true });
+  }
 };
 
 function showLogin(notice = '') {
   user = null;
-  document.querySelector('.toast')?.remove();
+  clearToast();
   show(loginView({ notice, onDone: () => { location.hash = '#/'; route(); } }));
 }
 
@@ -84,11 +91,18 @@ async function adminRoute(me, page, arg) {
   if (me.authenticator === false) {
     return show(enrolView({ biz, onSignOut, onDone: () => { user = null; location.hash = '#/'; route(); } }));
   }
+  const account = { name: me.name || me.id, onSignOut };
   if (page === 'bill' && arg) return show(detailView({ biz, bill: await loadBill(arg, { admin: true }), admin: true }));
-  if (page === 'summary') return show(summaryView({ biz }));
-  if (page === 'workers') return show(arg === 'new' ? addWorkerView() : workersView({ me }));
-  if (page === 'export') return show(exportView());
-  return show(adminBillsView({ biz }));
+  if (page === 'new') return show(formView({ biz, mode: { kind: 'new' }, admin: { me, account } }));
+  if (page === 'draft') {
+    const draft = drafts.get(arg);
+    if (!draft) return (location.hash = '#/');
+    return show(formView({ biz, mode: { kind: 'draft', draft }, admin: { me, account } }));
+  }
+  if (page === 'summary') return show(summaryView({ biz, account }));
+  if (page === 'workers') return show(arg === 'new' ? addWorkerView() : workersView({ me, account }));
+  if (page === 'export') return show(exportView({ account }));
+  return show(adminBillsView({ biz, account }));
 }
 
 async function onSignOut() {
@@ -104,7 +118,8 @@ async function syncDrafts() {
     const { sent } = await drafts.syncAll();
     if (sent) {
       toast(`${sent} saved bill${sent > 1 ? 's' : ''} sent.`);
-      route();
+      // Re-rendering a form would wipe what the person is typing, so leave form screens alone.
+      if (!/^#\/(new|draft\/|bill\/[^/]+\/edit)/.test(location.hash)) route();
     }
   } catch (e) {
     if (!(e instanceof AuthError)) throw e;
@@ -130,5 +145,5 @@ async function boot() {
 }
 
 boot().catch(() => {
-  screen.replaceChildren(h('main', { class: 'screen login' }, h('p', { class: 'error', text: 'The app could not start. Check your connection and reload.' })));
+  screen.replaceChildren(h('main', { class: 'screen login' }, h('h1', { text: 'Astrisk' }), h('p', { class: 'error', text: 'The app could not start. Check your connection and reload.' })));
 });

@@ -10,7 +10,7 @@ export function loginView({ notice = '', onDone }) {
   let mfa = null;
 
   function credentials() {
-    const user = h('input', { id: 'u', type: 'text', autocomplete: 'username', autocapitalize: 'none', spellcheck: 'false', placeholder: 'ravi.k', required: true });
+    const user = h('input', { id: 'u', type: 'text', autocomplete: 'username', autocapitalize: 'none', spellcheck: 'false', placeholder: 'e.g. first.last', required: true });
     const pass = h('input', { id: 'p', type: 'password', autocomplete: 'current-password', placeholder: '••••••••', required: true });
     const btn = h('button', { class: 'btn primary', type: 'submit', text: 'Sign in' });
     form.replaceChildren(
@@ -43,7 +43,7 @@ export function loginView({ notice = '', onDone }) {
   }
 
   function codeStep() {
-    const code = h('input', { id: 'c', type: 'text', inputmode: 'numeric', autocomplete: 'one-time-code', placeholder: '123456', required: true });
+    const code = h('input', { id: 'c', type: 'text', inputmode: 'numeric', autocomplete: 'one-time-code', placeholder: '6-digit code', required: true });
     const btn = h('button', { class: 'btn primary', type: 'submit', text: 'Verify' });
     form.replaceChildren(
       h('p', { class: 'note', text: 'Open your authenticator app and enter the 6-digit code.' }),
@@ -71,7 +71,7 @@ export function loginView({ notice = '', onDone }) {
   return h(
     'main',
     { class: 'screen login' },
-    h('div', { class: 'brand' }, h('span', { class: 'name', text: 'Astrisk' }), h('span', { class: 'client', text: SLOGAN })),
+    h('div', { class: 'brand' }, h('h1', { text: 'Astrisk' }), h('p', { class: 'slogan', text: SLOGAN })),
     h('h2', { text: 'Sign in' }),
     h('p', { text: 'Use the username your admin gave you.' }),
     form,

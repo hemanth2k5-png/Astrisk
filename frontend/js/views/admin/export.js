@@ -3,7 +3,7 @@ import { saveToDevice } from '../../share.js';
 import { addDays, busy, h, monthStart, prevMonth, todayIst } from '../../ui.js';
 import { adminShell, dateField } from './shell.js';
 
-export function exportView() {
+export function exportView({ account }) {
   const today = todayIst();
   let start = monthStart(today);
   let end = today;
@@ -36,14 +36,15 @@ export function exportView() {
     active: 'export',
     title: 'Export',
     sub: 'Download your bills as a spreadsheet',
+    account,
     body: h(
       'div',
       { class: 'scroll' },
       h('div', { class: 'grid2' }, from.el, to.el),
-      h('div', { class: 'chips wrap' },
+      h('div', { class: 'chips' },
         chip('This month', () => set(monthStart(todayIst()), todayIst())),
         chip('Last month', () => { const m = prevMonth(todayIst()); set(m.start, m.end); }),
-        chip('Last 3 months', () => set(addDays(todayIst(), -92), todayIst()))),
+        chip('3 months', () => set(addDays(todayIst(), -92), todayIst()))),
       error,
       download,
       h('p', { class: 'note left', text: 'One row per bill: number, date, associate, customer, phone, address, machine, items, total, payment mode, status. Cancelled bills are included and marked.' }),

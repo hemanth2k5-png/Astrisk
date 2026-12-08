@@ -369,3 +369,59 @@ def test_admin_finds_a_bill_however_the_number_is_typed(world, client, login):
         assert [i["bill_no"] for i in client.get("/admin/bills", params={"q": typed}).json()["items"]] == [no], typed
     assert client.get("/admin/bills?q=999").json()["items"] == []
     assert [i["bill_no"] for i in client.get("/admin/bills?q=9876543210").json()["items"]] == [no]  # still a phone
+
+
+# --- admins creating bills -----------------------------------------------------
+
+
+def test_admin_bill_for_self_is_the_admins_own(world, client, login):
+    login("a1")
+    r = client.post("/bills", json=BILL)
+    assert r.status_code == 201
+    bill = r.json()
+    assert bill["worker_id"] == "a1"
+    assert bill["worker_name"] == "Admin One"
+    assert "entered_by" not in bill
+    same = client.post("/bills", json={**BILL, "attended_by": "a1"}).json()
+    assert same["worker_id"] == "a1" and "entered_by" not in same
+
+
+def test_admin_bill_for_associate_belongs_to_them(world, client, login):
+    login("a1")
+    bill = client.post("/bills", json={**BILL, "attended_by": "w1"}).json()
+    assert bill["worker_id"] == "w1"
+    assert bill["worker_name"] == "Ravi K"
+    assert bill["entered_by"] == "a1"
+    assert bill["entered_by_name"] == "Admin One"
+    # It shows in the associate's own work and they can open it.
+    login("w1")
+    assert [i["bill_no"] for i in client.get("/bills").json()["items"]] == [bill["bill_no"]]
+    assert client.get(f"/bills/{bill['bill_no']}").status_code == 200
+
+
+def test_admin_can_only_bill_for_an_active_associate(world, client, login):
+    add_user(None, "gone", "Revoked", active=False)
+    login("a1")
+    for target in ("a2", "gone", "nobody"):
+        assert client.post("/bills", json={**BILL, "attended_by": target}).status_code == 422
+
+
+def test_associate_cannot_bill_for_someone_else(world, client, login):
+    login("w1")
+    assert client.post("/bills", json={**BILL, "attended_by": "w2"}).status_code == 403
+    assert client.post("/bills", json={**BILL, "attended_by": "w1"}).status_code == 201
+
+
+def test_admin_without_authenticator_cannot_create_bills(world, client, login):
+    login("a2")
+    r = client.post("/bills", json={**BILL, "attended_by": "w1"})
+    assert r.status_code == 403
+    assert r.json()["detail"] == "authenticator_required"
+
+
+def test_admin_retry_for_associate_returns_the_same_bill(world, client, login):
+    login("a1")
+    body = {**BILL, "attended_by": "w1", "client_id": "draft-12345678"}
+    first = client.post("/bills", json=body).json()
+    again = client.post("/bills", json=body).json()
+    assert first["bill_no"] == again["bill_no"]

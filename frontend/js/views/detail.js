@@ -24,7 +24,8 @@ export function detailView({ biz, bill, admin = false }) {
     ['Customer', bill.customer_name],
     ['Phone', bill.phone],
     ['Address', [bill.address, bill.pin_code].filter(Boolean).join(', ') || '—'],
-    ['Machine', [bill.machine_model, bill.machine_serial].filter(Boolean).join(' · ') || '—'],
+    ['Model', bill.machine_model || '—'],
+    ['Serial no.', bill.machine_serial || '—'],
     ['Customer ID', bill.customer_id || '—'],
     ['Purchased', bill.purchase_date || '—'],
     ['Payment', bill.payment_mode],
@@ -36,8 +37,10 @@ export function detailView({ biz, bill, admin = false }) {
     api(`${base}/${encodeURIComponent(bill.bill_no)}/log`)
       .then(({ items }) => {
         logBox.replaceChildren(
-          h('span', { class: 'label', text: 'Edit history' }),
-          ...items.map((e) => h('div', { class: 'entry' }, h('div', { class: 'when', text: `${dateTimeLabel(e.at)} · ${e.by_name || 'unknown'}` }), h('div', { text: describe(e) }))),
+          h('h2', { class: 'label', text: 'Edit history' }),
+          ...items.map((e) =>
+            h('div', { class: 'entry' }, h('div', { class: 'when', text: dateTimeLabel(e.at) }), h('div', { class: 'when', text: `By ${e.by_name || 'unknown'}` }), h('div', { text: describe(e) })),
+          ),
         );
       })
       .catch((e) => {
@@ -78,15 +81,21 @@ export function detailView({ biz, bill, admin = false }) {
   ];
   if (!admin) secondRow.push(h('button', { class: 'btn outline small', type: 'button', text: 'Edit', onclick: () => (location.hash = `#/bill/${encodeURIComponent(bill.bill_no)}/edit`) }));
 
+  const subLines = [
+    dateTimeLabel(bill.created_at),
+    admin && bill.worker_name ? `Associate: ${bill.worker_name}` : null,
+    admin && bill.entered_by_name ? `Entered by ${bill.entered_by_name}` : null,
+  ].filter(Boolean);
+
   return h(
     'main',
     { class: 'screen' },
     h(
       'header',
       { class: 'bar' },
-      h('button', { class: 'icon-btn', type: 'button', 'aria-label': 'Back', onclick: () => (admin ? history.back() : (location.hash = '#/')) }, icon('back')),
-      h('div', { class: 'titles' }, h('h1', { text: `Bill ${bill.bill_no}` }), h('span', { class: 'sub', text: `${dateTimeLabel(bill.created_at)}${admin && bill.worker_name ? ' · ' + bill.worker_name : ''}` })),
-      cancelled && h('span', { class: 'badge gray', text: 'CANCELLED' }),
+      h('button', { class: 'icon-btn', type: 'button', 'aria-label': 'Back', onclick: () => (location.hash = '#/') }, icon('back')),
+      h('div', { class: 'titles' }, h('h1', { text: `Bill ${bill.bill_no}` }), ...subLines.map((line) => h('span', { class: 'sub', text: line }))),
+      cancelled && h('span', { class: 'badge', text: 'Cancelled' }),
     ),
     h(
       'div',
@@ -94,23 +103,23 @@ export function detailView({ biz, bill, admin = false }) {
       h(
         'div',
         { class: 'card' },
-        h('div', { class: 'top' }, h('span', { class: 'biz', text: biz?.business_name || '' }), h('span', { class: 'ttl', text: biz?.bill_title || 'Invoice cum receipt' })),
+        h('div', { class: 'top' }, h('span', { class: 'biz', text: biz?.business_name || '' }), h('span', { class: 'ttl', text: biz?.bill_title || 'Invoice cum Receipt' })),
         h('dl', { class: 'kv' }, kv.flatMap(([k, v]) => [h('dt', { text: k }), h('dd', { text: v })])),
         h('div', { class: 'lines' }, bill.items.map((i) => h('div', {}, h('span', { text: i.description }), h('span', { text: formatAmount(i.amount) })))),
         h('div', { class: 'sumrow' }, h('span', { class: 'l', text: 'Total' }), h('span', { class: 'v', text: rupees(toPaise(bill.total)) })),
       ),
       logBox,
-      !cancelled && h('button', { class: 'btn dark', type: 'button', onclick: act(sharePdf) }, icon('share'), 'Share PDF'),
       h('div', { class: 'btn-row' }, secondRow),
       ...adminExtras,
       !admin && h('p', { class: 'note', text: 'Edits are recorded in the edit log. Resend the PDF after editing.' }),
     ),
+    !cancelled && h('div', { class: 'footbar' }, h('button', { class: 'btn dark', type: 'button', onclick: act(sharePdf) }, icon('share'), 'Share PDF')),
   );
 }
 
 const formatAmount = (a) => rupees(toPaise(a));
 
-const LABELS = { customer_name: 'Customer name', phone: 'Phone', pin_code: 'Pin code', address: 'Address', machine_model: 'Machine model', machine_serial: 'Machine serial', purchase_date: 'Purchase date', customer_id: 'Customer ID', items: 'Items', payment_mode: 'Payment mode', status: 'Status' };
+const LABELS = { customer_name: 'Customer name', phone: 'Phone', pin_code: 'Pin code', address: 'Address', machine_model: 'Machine model', machine_serial: 'Serial no.', purchase_date: 'Date of purchase', customer_id: 'Customer ID', items: 'Items', payment_mode: 'Payment mode', status: 'Status' };
 
 function describe(entry) {
   const label = LABELS[entry.field] || entry.field;

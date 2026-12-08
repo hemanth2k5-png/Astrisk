@@ -81,6 +81,9 @@ class BillCreate(BillFields):
     # Generated on the phone per draft; makes retries after a dropped
     # connection safe (same client_id returns the same bill).
     client_id: str | None = Field(default=None, min_length=8, max_length=64, pattern=r"^[A-Za-z0-9-]+$")
+    # Admins only: the associate who did the job, when an admin enters the bill for them.
+    # Left out (or the admin's own id) means the bill is the admin's own.
+    attended_by: str | None = Field(default=None, min_length=1, max_length=64, pattern=r"^[A-Za-z0-9-]+$")
 
 
 class BillPatch(BaseModel):

@@ -89,6 +89,6 @@ This procedure has not been rehearsed. The restore test proves the data comes ba
 
 | Date | What | By | Result |
 |---|---|---|---|
-| | Test email sent from an alarm | | pending |
-| | Restore test run | | pending |
+| 2026-12-06 | Test email sent from an alarm (`astrisk-dev-app-exceptions`) | Owner | Passed: ALARM and OK emails received |
+| 2026-12-08 | Restore test run (`astrisk-dev-main-restore-20261208-0734`, latest restorable time) | Owner | Passed: counts matched (2 user records, no bills yet); restored table deleted. Repeat once real bills exist |
 | | Recovery of a deleted table rehearsed | | pending |

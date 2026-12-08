@@ -86,23 +86,27 @@ await step('sign in lands on My work', async () => {
   await page.getByLabel('Password').fill('Passw0rd123');
   await page.getByRole('button', { name: 'Sign in' }).click();
   await page.getByRole('heading', { name: 'My work' }).waitFor({ timeout: 3000 });
-  await page.getByText('Asha Test · Sample Service Co.').waitFor();
+  await page.getByText('Asha Test', { exact: true }).waitFor();
+  await page.getByText('Sample Service Co.', { exact: true }).waitFor();
 });
 await step('new bill: live total and words', async () => {
   await page.getByRole('button', { name: 'New bill' }).click();
   await page.getByLabel('Customer name').fill('Test <b>Customer</b>');
-  await page.getByLabel('Ph. no.').fill('98765 43210');
+  await page.getByLabel('Phone').fill('98765 43210');
   await page.getByLabel('Particulars').first().fill('Capacitor');
   await page.getByLabel('Amount').first().fill('1,500');
   await page.getByRole('button', { name: 'Add item' }).click();
   await page.getByLabel('Particulars').nth(1).fill('Labour');
   await page.getByLabel('Amount').nth(1).fill('500');
-  await page.getByText('₹2,000').waitFor();
+  await page.locator('.ptable .sum', { hasText: '₹2,000' }).waitFor();
   await page.getByText('Rupees two thousand only').waitFor();
 });
 await step('payment mode is required', async () => {
   await page.getByRole('button', { name: 'Save and share PDF' }).click();
   await page.getByText('Choose how the customer paid.').waitFor({ timeout: 2000 });
+  // The group carries the message; a mode button cannot be aria-invalid.
+  if (await page.locator('.mode[aria-invalid]').count()) throw new Error('mode button marked aria-invalid');
+  if ((await page.locator('.modes[aria-describedby="form-error"]').count()) !== 1) throw new Error('payment group not described by the error');
 });
 await step('save creates the bill and opens detail; customer text is not rendered as HTML', async () => {
   await page.getByRole('button', { name: 'UPI' }).click();
@@ -126,24 +130,24 @@ await step('edit sends version and shows Edited on the list', async () => {
   await page.getByRole('button', { name: 'Save changes' }).click();
   await page.getByRole('heading', { name: 'Bill D-000001' }).waitFor();
   await page.getByRole('button', { name: 'Back' }).click();
-  await page.getByText('EDITED').waitFor({ timeout: 3000 });
+  await page.getByText('Edited', { exact: true }).waitFor({ timeout: 3000 });
 });
 await step('offline save keeps a draft on the phone', async () => {
   failPost = true;
   await page.getByRole('button', { name: 'New bill' }).click();
   await page.getByLabel('Customer name').fill('Offline Person');
-  await page.getByLabel('Ph. no.').fill('9111122222');
+  await page.getByLabel('Phone').fill('9111122222');
   await page.getByLabel('Particulars').first().fill('Hose');
   await page.getByLabel('Amount').first().fill('300');
   await page.getByRole('button', { name: 'Cash' }).click();
   await page.getByRole('button', { name: 'Save and share PDF' }).click();
-  await page.locator('.badge', { hasText: 'NOT SYNCED' }).waitFor({ timeout: 4000 });
+  await page.locator('.badge', { hasText: 'Not synced' }).waitFor({ timeout: 4000 });
   await page.getByText('Offline Person').waitFor();
 });
 await step('draft syncs when the connection returns, exactly once', async () => {
   failPost = false;
   await page.getByRole('button', { name: 'Sync now' }).click();
-  await page.locator('.badge', { hasText: 'NOT SYNCED' }).waitFor({ state: 'detached', timeout: 4000 });
+  await page.locator('.badge', { hasText: 'Not synced' }).waitFor({ state: 'detached', timeout: 4000 });
   await page.getByText('Offline Person').waitFor();
   const posts = log.filter((l) => l === 'POST /bills').length;
   if (bills.length !== 2) throw new Error(`expected 2 bills, have ${bills.length} (posts ${posts})`);
@@ -175,19 +179,19 @@ await step('expired token + no signal: app opens, bill is kept as a draft (not s
   await page.getByRole('heading', { name: 'My work' }).waitFor({ timeout: 4000 });
   await page.getByRole('button', { name: 'New bill' }).click();
   await page.getByLabel('Customer name').fill('Tunnel Customer');
-  await page.getByLabel('Ph. no.').fill('9222233333');
+  await page.getByLabel('Phone').fill('9222233333');
   await page.getByLabel('Particulars').first().fill('Belt');
   await page.getByLabel('Amount').first().fill('250');
   await page.getByRole('button', { name: 'Cash' }).click();
   await page.getByRole('button', { name: 'Save and share PDF' }).click();
-  await page.locator('.badge', { hasText: 'NOT SYNCED' }).waitFor({ timeout: 4000 });
+  await page.locator('.badge', { hasText: 'Not synced' }).waitFor({ timeout: 4000 });
 });
 await step('back online: expired token refreshes and the draft sends', async () => {
   blockNet = false;
   const before = bills.length;
   log.length = 0;
   await page.getByRole('button', { name: 'Sync now' }).click();
-  await page.locator('.badge', { hasText: 'NOT SYNCED' }).waitFor({ state: 'detached', timeout: 4000 });
+  await page.locator('.badge', { hasText: 'Not synced' }).waitFor({ state: 'detached', timeout: 4000 });
   if (bills.length !== before + 1) throw new Error('draft not sent');
   if (!log.includes('cognito AWSCognitoIdentityProviderService.InitiateAuth')) throw new Error('no refresh call: ' + log.join(','));
 });

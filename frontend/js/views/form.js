@@ -1,4 +1,5 @@
 // One form for three jobs: a new bill, a saved-but-unsent draft, and editing an existing bill.
+// An admin billing for an associate gets one extra field at the top ("Attended by"); the rest is the same.
 
 import { ApiError, NetworkError, api } from '../api.js';
 import * as drafts from '../drafts.js';
@@ -7,24 +8,79 @@ import { sharePdf } from '../share.js';
 import { busy, dateTimeLabel, h, icon, toast } from '../ui.js';
 
 const FIELDS = ['customer_name', 'phone', 'pin_code', 'address', 'machine_model', 'machine_serial', 'purchase_date', 'customer_id'];
+const ERROR_ID = 'form-error';
 
-/** mode: {kind:'new'} | {kind:'draft', draft} | {kind:'edit', bill} */
-export function formView({ biz, mode }) {
+/**
+ * mode: {kind:'new'} | {kind:'draft', draft} | {kind:'edit', bill}
+ * admin: {me} when an admin is entering the bill (adds "Attended by").
+ */
+export function formView({ biz, mode, admin = null }) {
   const source = mode.kind === 'edit' ? mode.bill : mode.kind === 'draft' ? mode.draft.payload : {};
   const modes = biz?.payment_modes?.length ? biz.payment_modes : ['Cash', 'UPI', 'Cheque'];
+  const billTitle = biz?.bill_title || 'Invoice cum Receipt';
   let payment = source.payment_mode || null;
-  const error = h('p', { class: 'error', role: 'alert' });
+  const error = h('p', { class: 'error', id: ERROR_ID, role: 'alert' });
+  let flagged = null;
+
+  // Mark the first wrong control, focus it and bring it into view.
+  function unflag() {
+    flagged?.removeAttribute('aria-invalid');
+    flagged?.removeAttribute('aria-describedby');
+    flagged = null;
+  }
+  function flag(el) {
+    unflag();
+    // Attributes first, then focus, so the description is in place when the screen reader lands.
+    if (modeButtons.includes(el)) {
+      // A mode button cannot carry aria-invalid. The group names the problem instead.
+      flagged = modesGroup;
+    } else {
+      flagged = el;
+      el.setAttribute('aria-invalid', 'true');
+    }
+    flagged.setAttribute('aria-describedby', ERROR_ID);
+    el.focus();
+    el.scrollIntoView({ block: 'center' });
+  }
 
   const inputs = {};
-  const text = (name, label, { span2 = false, placeholder = '', type = 'text', inputmode } = {}) => {
-    inputs[name] = h('input', { id: name, type, placeholder, inputmode, autocomplete: 'off', value: source[name] || '' });
+  const text = (name, label, { span2 = false, placeholder = '', type = 'text', inputmode, enterkeyhint = 'next' } = {}) => {
+    inputs[name] = h('input', { id: name, type, placeholder, inputmode, enterkeyhint, autocomplete: 'off', value: source[name] || '' });
     return h('div', { class: `field ${span2 ? 'span2' : ''}` }, h('label', { for: name, text: label }), inputs[name]);
   };
+
+  // --- admin: who this bill is for ----------------------------------------------
+  let attended = null;
+  let attendedHint = null;
+  if (admin) {
+    const wanted = source.attended_by || '';
+    const wantedName = mode.draft?.attended_by_name || 'Associate';
+    const youOption = h('option', { value: '', text: `${admin.me.name || 'Me'} (you)` });
+    attendedHint = h('span', { class: 'sub', id: 'attended-hint' });
+    attended = h('select', { id: 'attended', 'aria-describedby': 'attended-hint' }, youOption, wanted && h('option', { value: wanted, text: wantedName }));
+    attended.value = wanted;
+    // Active associates, by name. Until they load, a draft's own associate is still shown, so it is never dropped.
+    api('/admin/users')
+      .then(({ items }) => {
+        const chosen = attended.value;
+        const people = items
+          .filter((u) => u.role === 'worker' && u.active)
+          .sort((a, b) => (a.display_name || a.username).localeCompare(b.display_name || b.username, 'en-IN'));
+        attended.replaceChildren(youOption, ...people.map((u) => h('option', { value: u.id, text: u.display_name || u.username })));
+        if (chosen && !people.some((u) => u.id === chosen)) attended.append(h('option', { value: chosen, text: wantedName }));
+        attended.value = chosen;
+      })
+      .catch(() => {
+        attendedHint.textContent = 'The associate list needs a connection. Try again when you are online.';
+      });
+  }
 
   // --- particulars ----------------------------------------------------------
   const linesBox = h('div');
   const totalSum = h('span', { class: 'sum' });
   const totalWords = h('span', { class: 'words' });
+  // Screen readers hear the total when a field is left, not on every keystroke.
+  const announce = h('span', { class: 'sr-only', role: 'status' });
   const lines = [];
 
   function recompute() {
@@ -35,10 +91,11 @@ export function formView({ biz, mode }) {
 
   function addLine(item = {}) {
     const line = {
-      desc: h('input', { type: 'text', placeholder: 'Particulars', 'aria-label': 'Particulars', value: item.description || '' }),
-      amount: h('input', { class: 'amount', type: 'text', inputmode: 'decimal', placeholder: '0', 'aria-label': 'Amount', value: item.amount ? String(Number(item.amount)) : '' }),
+      desc: h('input', { type: 'text', placeholder: 'Describe the item', 'aria-label': 'Particulars', enterkeyhint: 'next', value: item.description || '' }),
+      amount: h('input', { class: 'amount', type: 'text', inputmode: 'decimal', placeholder: '0', 'aria-label': 'Amount', enterkeyhint: 'next', value: item.amount ? String(Number(item.amount)) : '' }),
     };
     line.amount.addEventListener('input', recompute);
+    line.amount.addEventListener('change', () => (announce.textContent = `Total ${totalSum.textContent}`));
     line.row = h('div', { class: 'line' }, line.desc, line.amount);
     lines.push(line);
     linesBox.append(line.row);
@@ -51,6 +108,7 @@ export function formView({ biz, mode }) {
     if (lines.length > 1) {
       lines.pop().row.remove();
       recompute();
+      announce.textContent = `Total ${totalSum.textContent}`;
     }
   };
 
@@ -63,8 +121,10 @@ export function formView({ biz, mode }) {
     };
     return b;
   });
+  const modesGroup = h('div', { class: 'modes', role: 'group', 'aria-labelledby': 'payment-label' }, modeButtons);
 
   // --- collect + validate -----------------------------------------------------
+  // Returns the payload, or the problem text and the control that has the problem.
   function collect() {
     const payload = {};
     for (const f of FIELDS) payload[f] = inputs[f].value.trim();
@@ -73,29 +133,45 @@ export function formView({ biz, mode }) {
       .map((l) => ({ description: l.desc.value.trim(), amount: l.amount.value.replace(/,/g, '').trim() || '0' }))
       .filter((i) => i.description || Number(i.amount) > 0);
     payload.payment_mode = payment;
+    if (attended?.value) payload.attended_by = attended.value;
 
+    const fail = (problem, target) => ({ problem, target });
     const digits = payload.phone.replace(/\D/g, '');
-    if (!payload.customer_name) return { problem: 'Enter the customer name.' };
+    if (!payload.customer_name) return fail('Enter the customer name.', inputs.customer_name);
     if (!(digits.length === 10 || (digits.length === 12 && digits.startsWith('91')) || (digits.length === 11 && digits.startsWith('0')))) {
-      return { problem: 'Enter a 10-digit phone number.' };
+      return fail('Enter a 10-digit phone number.', inputs.phone);
     }
-    if (!payload.items.length) return { problem: 'Add at least one item.' };
-    if (payload.items.some((i) => !i.description)) return { problem: 'Every item needs a description.' };
-    if (payload.items.some((i) => !Number.isFinite(Number(i.amount)) || Number(i.amount) < 0)) return { problem: 'Check the item amounts.' };
-    if (!payment) return { problem: 'Choose how the customer paid.' };
+    if (!payload.items.length) return fail('Add at least one item.', lines[0].desc);
+    if (payload.items.some((i) => !i.description)) {
+      const line = lines.find((l) => !l.desc.value.trim() && l.amount.value.trim()) || lines[0];
+      return fail('Every item needs a description.', line.desc);
+    }
+    if (payload.items.some((i) => !Number.isFinite(Number(i.amount)) || Number(i.amount) < 0)) {
+      const line = lines.find((l) => {
+        const n = Number(l.amount.value.replace(/,/g, '').trim() || '0');
+        return !Number.isFinite(n) || n < 0;
+      }) || lines[0];
+      return fail('Check the item amounts. Use numbers only, with no minus sign.', line.amount);
+    }
+    if (!payment) return fail('Choose how the customer paid.', modeButtons[0]);
     return { payload };
   }
 
   // --- actions ----------------------------------------------------------------
-  const save = h('button', { class: 'btn dark', type: 'button' }, icon('share'), mode.kind === 'edit' ? 'Save changes' : 'Save and share PDF');
+  const saveLabel = mode.kind === 'edit' ? 'Save changes' : admin ? 'Save bill' : 'Save and share PDF';
+  const save = h('button', { class: 'btn dark', type: 'button' }, admin ? null : icon('share'), saveLabel);
   save.onclick = () =>
     busy(save, async () => {
       error.textContent = '';
-      const { payload, problem } = collect();
+      unflag();
+      const { payload, problem, target } = collect();
       if (problem) {
         error.textContent = problem;
+        flag(target);
         return;
       }
+      // Kept with the draft so a later sync still knows which associate it was for.
+      const meta = { attended_by_name: payload.attended_by ? attended.options[attended.selectedIndex].text : undefined };
       try {
         if (mode.kind === 'edit') {
           const bill = await api(`/bills/${encodeURIComponent(mode.bill.bill_no)}`, { method: 'PATCH', body: { ...payload, version: mode.bill.version } });
@@ -104,10 +180,16 @@ export function formView({ biz, mode }) {
           return;
         }
         const clientId = mode.kind === 'draft' ? mode.draft.client_id : crypto.randomUUID();
-        drafts.save({ client_id: clientId, payload, saved_at: new Date().toISOString() }); // safe on the phone before we try
+        drafts.save({ client_id: clientId, payload, saved_at: new Date().toISOString(), ...meta }); // safe on the phone before we try
         try {
           const bill = await api('/bills', { method: 'POST', body: { ...payload, client_id: clientId } });
           drafts.remove(clientId);
+          if (admin) {
+            // Admins go to the bill itself; sharing is done from the admin detail screen.
+            location.hash = `#/bill/${encodeURIComponent(bill.bill_no)}`;
+            toast(`Saved as ${bill.bill_no}.`);
+            return;
+          }
           location.hash = `#/bill/${encodeURIComponent(bill.bill_no)}`;
           try {
             await sharePdf(bill.bill_no);
@@ -119,7 +201,7 @@ export function formView({ biz, mode }) {
             toast('No signal. Saved on this phone; it will send when you are back online.');
             location.hash = '#/';
           } else if (e instanceof ApiError) {
-            drafts.save({ client_id: clientId, payload, saved_at: new Date().toISOString(), error: e.message });
+            drafts.save({ client_id: clientId, payload, saved_at: new Date().toISOString(), ...meta, error: e.message });
             error.textContent = e.message;
           } else throw e;
         }
@@ -131,7 +213,7 @@ export function formView({ biz, mode }) {
     });
 
   const extra = [];
-  if (mode.kind === 'new') {
+  if (mode.kind === 'new' && !admin) {
     const call = h('button', { class: 'btn outline small', type: 'button', text: 'Mark call done, no bill' });
     call.onclick = () =>
       busy(call, async () => {
@@ -161,8 +243,14 @@ export function formView({ biz, mode }) {
     );
   }
 
-  const title = mode.kind === 'edit' ? `Edit ${mode.bill.bill_no}` : 'Invoice cum receipt';
-  const subtitle = mode.kind === 'edit' ? dateTimeLabel(mode.bill.created_at) : mode.kind === 'draft' ? 'Not sent yet · number assigned on save' : 'No. assigned on save';
+  const title = mode.kind === 'edit' ? `Edit ${mode.bill.bill_no}` : billTitle;
+  const subtitle = mode.kind === 'edit' ? dateTimeLabel(mode.bill.created_at) : mode.kind === 'draft' ? 'Not sent yet. Number assigned on save.' : 'No. assigned on save';
+
+  // The primary action sits in the sticky footer, under the thumb. The error
+  // message sits right above it, so a failed save is seen where the tap was.
+  const footbar = h('div', { class: 'footbar stack' }, error, save, ...extra);
+
+  const attendedField = attended && h('div', { class: 'field' }, h('label', { for: 'attended', text: 'Attended by' }), attended, attendedHint);
 
   return h(
     'main',
@@ -177,17 +265,18 @@ export function formView({ biz, mode }) {
       'div',
       { class: 'scroll' },
       mode.kind === 'draft' && mode.draft.error && h('p', { class: 'error', text: `The server did not accept this bill: ${mode.draft.error}` }),
+      attendedField,
       h(
         'div',
         { class: 'grid2' },
-        text('customer_name', 'Customer name', { span2: true, placeholder: 'Anitha R' }),
-        text('phone', 'Ph. no.', { placeholder: '98450 12345', type: 'tel', inputmode: 'tel' }),
-        text('pin_code', 'Pin code', { placeholder: '600042', inputmode: 'numeric' }),
-        text('address', 'Customer address', { span2: true, placeholder: '12, 4th Cross, Lake View Layout' }),
-        text('machine_model', 'M/c model', { placeholder: 'Washer FL-7' }),
-        text('machine_serial', 'M/c serial', { placeholder: 'Optional' }),
-        text('purchase_date', 'DOP', { type: 'date' }),
-        text('customer_id', 'Cust. ID', { placeholder: 'Optional' }),
+        text('customer_name', 'Customer name', { span2: true, placeholder: 'Full name' }),
+        text('phone', 'Phone', { placeholder: '10-digit mobile', type: 'tel', inputmode: 'tel' }),
+        text('pin_code', 'Pin code', { placeholder: '6 digits', inputmode: 'numeric' }),
+        text('address', 'Customer address', { span2: true, placeholder: 'House no., street, area' }),
+        text('machine_model', 'Machine model', { placeholder: 'Optional' }),
+        text('machine_serial', 'Serial no.', { placeholder: 'Optional' }),
+        text('purchase_date', 'Date of purchase', { type: 'date' }),
+        text('customer_id', 'Customer ID', { placeholder: 'Optional', enterkeyhint: 'done' }),
       ),
       h(
         'div',
@@ -195,13 +284,16 @@ export function formView({ biz, mode }) {
         h('div', { class: 'head' }, h('span', { text: 'Particulars' }), h('span', { text: 'Amount' })),
         linesBox,
         h('button', { class: 'add', type: 'button', onclick: () => addLine() }, icon('plus'), 'Add item'),
-        h('div', { class: 'total' }, h('div', { class: 'l' }, h('span', { class: 'label', text: 'Total amount' }), totalWords), totalSum),
+        h('div', { class: 'total' }, h('div', { class: 'l' }, h('span', { class: 'label', text: 'Total amount' }), totalWords, announce), totalSum),
       ),
       h('div', { class: 'row' }, removeLast),
-      h('div', { class: 'field' }, h('span', { class: 'label', text: 'Payment' }), h('div', { class: 'modes' }, modeButtons)),
-      error,
-      save,
-      ...extra,
+      h(
+        'div',
+        { class: 'field' },
+        h('span', { class: 'label', id: 'payment-label', text: 'Payment' }),
+        modesGroup,
+      ),
     ),
+    footbar,
   );
 }

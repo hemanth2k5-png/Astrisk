@@ -28,6 +28,7 @@ const ICONS = {
   chart: 'M4 20V10M10 20V4M16 20v-7M22 20H2',
   people: 'M9 4.5a3.5 3.5 0 100 7 3.5 3.5 0 000-7zM2.5 20c0-3.5 3-6 6.5-6s6.5 2.5 6.5 6M17 4.5a3.5 3.5 0 010 7M21.5 20c0-2.5-1.5-4.5-3.5-5.5',
   download: 'M12 3v12M7 10l5 5 5-5M4 20h16',
+  chevron: 'M6 9l6 6 6-6',
 };
 
 export function icon(name) {
@@ -41,13 +42,52 @@ export function icon(name) {
   return svg;
 }
 
+// One live region lives in index.html for the whole session, so screen readers
+// pick up every message. Its text is cleared, never the element itself.
 let toastTimer;
+const region = () => document.getElementById('toast');
+
+/** Lift the toast above whatever sticks to the bottom (a footbar or the admin tabs). */
+export function placeToast() {
+  const el = region();
+  if (!el) return;
+  const bars = [...document.querySelectorAll('#app .footbar, #app .tabs')];
+  const top = bars.length ? Math.min(...bars.map((b) => b.getBoundingClientRect().top)) : window.innerHeight;
+  el.style.bottom = `${Math.max(16, window.innerHeight - top + 12)}px`;
+}
+
 export function toast(message, ms = 4500) {
-  document.querySelector('.toast')?.remove();
-  const el = h('div', { class: 'toast', role: 'status', text: message });
-  document.body.append(el);
+  const el = region();
+  if (!el) return;
+  placeToast();
+  el.textContent = message;
   clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => el.remove(), ms);
+  toastTimer = setTimeout(clearToast, ms);
+}
+
+/**
+ * Account button for every signed-in screen: the visible word "Account" and a chevron.
+ * The panel names the signed-in person and holds Sign out.
+ */
+export function accountMenu({ name, onSignOut, panelId }) {
+  const panel = h(
+    'div',
+    { class: 'account-panel', id: panelId, hidden: true },
+    h('span', { class: 'note', text: `Signed in as ${name}` }),
+    h('button', { class: 'btn outline small auto', type: 'button', text: 'Sign out', onclick: onSignOut }),
+  );
+  const button = h('button', { class: 'account-btn', type: 'button', 'aria-controls': panelId, 'aria-expanded': 'false' }, h('span', { text: 'Account' }), icon('chevron'));
+  button.onclick = () => {
+    panel.hidden = !panel.hidden;
+    button.setAttribute('aria-expanded', String(!panel.hidden));
+  };
+  return { button, panel };
+}
+
+export function clearToast() {
+  clearTimeout(toastTimer);
+  const el = region();
+  if (el) el.textContent = '';
 }
 
 /** Run an async action while a button is disabled, so a double tap can't submit twice. */
@@ -69,9 +109,9 @@ export const dateTimeLabel = (iso) =>
 export function dayLabel(day) {
   const short = new Date(day + 'T12:00:00Z').toLocaleDateString('en-IN', { day: 'numeric', month: 'short', timeZone: 'UTC' });
   const today = todayIst();
-  if (day === today) return `Today · ${short}`;
+  if (day === today) return `Today, ${short}`;
   const yesterday = new Date(new Date(today + 'T12:00:00Z').getTime() - 864e5).toISOString().slice(0, 10);
-  return day === yesterday ? `Yesterday · ${short}` : short;
+  return day === yesterday ? `Yesterday, ${short}` : short;
 }
 
 /** 'YYYY-MM-DD' plus n days (calendar arithmetic, no time zones involved). */

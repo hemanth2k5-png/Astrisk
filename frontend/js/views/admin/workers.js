@@ -5,17 +5,19 @@ import { adminShell } from './shell.js';
 const problem = (e) => (e instanceof ApiError ? e.message : e instanceof NetworkError ? 'No signal. Try again when you are online.' : null);
 
 function passwordField(id, label, hint) {
-  const input = h('input', { id, type: 'password', autocomplete: 'new-password', spellcheck: 'false' });
-  const toggle = h('button', { class: 'chip', type: 'button', text: 'Show' });
+  const hintId = `${id}-hint`;
+  const input = h('input', { id, type: 'password', autocomplete: 'new-password', spellcheck: 'false', 'aria-describedby': hint ? hintId : null });
+  const toggle = h('button', { class: 'chip', type: 'button', text: 'Show', 'aria-controls': id, 'aria-expanded': 'false' });
   toggle.onclick = () => {
     const showing = input.type === 'text';
     input.type = showing ? 'password' : 'text';
     toggle.textContent = showing ? 'Show' : 'Hide';
+    toggle.setAttribute('aria-expanded', String(!showing));
   };
-  return { input, el: h('div', { class: 'field' }, h('label', { for: id, text: label }), h('div', { class: 'row' }, input, toggle), hint && h('span', { class: 'sub', text: hint })) };
+  return { input, el: h('div', { class: 'field' }, h('label', { for: id, text: label }), h('div', { class: 'row' }, input, toggle), hint && h('span', { class: 'sub', id: hintId, text: hint })) };
 }
 
-export function workersView({ me }) {
+export function workersView({ me, account }) {
   const list = h('div', { class: 'scroll flush' });
   let openId = null;
 
@@ -70,13 +72,16 @@ If the phone was lost, reset their password too: anyone who knows the password c
   }
 
   function row(u) {
-    const meta = [u.username, u.role === 'worker' ? 'associate' : u.role, u.role === 'admin' ? (u.authenticator ? 'authenticator on' : 'authenticator not set up') : null].filter(Boolean).join(' · ');
+    const role = u.role === 'worker' ? 'associate' : u.role;
+    const mfa = u.role === 'admin' ? (u.authenticator ? 'authenticator on' : 'authenticator not set up') : null;
     const open = openId === u.id;
     const main = h(
       'button',
       { class: 'main', type: 'button', 'aria-expanded': String(open) },
-      h('span', { class: 't' }, u.display_name || u.username, h('span', { class: `badge ${u.active ? 'green' : 'gray'}`, text: u.active ? 'ACTIVE' : 'SWITCHED OFF' })),
-      h('span', { class: 'd', text: meta }),
+      h('span', { class: 't', text: u.display_name || u.username }),
+      !u.active && h('span', { class: 'tags' }, h('span', { class: 'badge rust', text: 'Switched off' })),
+      h('span', { class: 'd', text: u.username }),
+      h('span', { class: 'd', text: [role, mfa].filter(Boolean).join(', ') }),
     );
     main.onclick = () => {
       openId = open ? null : u.id;
@@ -101,6 +106,7 @@ If the phone was lost, reset their password too: anyone who knows the password c
     active: 'workers',
     title: 'Associates',
     sub: 'Add, reset or switch off accounts',
+    account,
     action: h('button', { class: 'btn primary small auto', type: 'button', onclick: () => (location.hash = '#/workers/new') }, icon('plus'), 'Add associate'),
     body: list,
   });
@@ -108,8 +114,8 @@ If the phone was lost, reset their password too: anyone who knows the password c
 
 export function addWorkerView() {
   const err = h('p', { class: 'error', role: 'alert' });
-  const name = h('input', { id: 'dn', type: 'text', autocomplete: 'off', placeholder: 'Arun S' });
-  const user = h('input', { id: 'un', type: 'text', autocomplete: 'off', autocapitalize: 'none', spellcheck: 'false', placeholder: 'arun.s' });
+  const name = h('input', { id: 'dn', type: 'text', autocomplete: 'off', placeholder: 'Full name' });
+  const user = h('input', { id: 'un', type: 'text', autocomplete: 'off', autocapitalize: 'none', spellcheck: 'false', placeholder: 'e.g. first.last' });
   const pw = passwordField('npw', 'Password', 'Tell them in person; they cannot reset it themselves.');
   const save = h('button', { class: 'btn dark', type: 'button', text: 'Create associate' });
   save.onclick = () =>

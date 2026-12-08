@@ -1,4 +1,4 @@
-import { h, icon } from '../../ui.js';
+import { accountMenu, h, icon } from '../../ui.js';
 
 const TABS = [
   ['bills', 'Bills', '#/', 'bills'],
@@ -7,15 +7,21 @@ const TABS = [
   ['export', 'Export', '#/export', 'download'],
 ];
 
-/** Admin screens share one frame: header, scrolling body, bottom tab bar. */
-export function adminShell({ active, title, sub, headerExtra = [], body, action }) {
+/**
+ * Admin screens share one frame: header (title, Account, optional action), scrolling body,
+ * bottom tab bar. account = { name, onSignOut } from the router.
+ */
+export function adminShell({ active, title, sub, headerExtra = [], body, action, account }) {
+  const menu = accountMenu({ name: account.name, onSignOut: account.onSignOut, panelId: 'admin-account' });
   return h(
     'main',
     { class: 'screen' },
     h(
       'header',
       { class: 'bar tall' },
-      h('div', { class: 'row spread' }, h('div', { class: 'titles' }, h('h1', { text: title }), sub && h('span', { class: 'sub', text: sub })), action),
+      h('div', { class: 'row spread' }, h('div', { class: 'titles' }, h('h1', { text: title }), [sub].flat().filter(Boolean).map((line) => h('span', { class: 'sub', text: line }))), menu.button),
+      menu.panel,
+      action && h('div', { class: 'action-row' }, action),
       ...headerExtra,
     ),
     body,
@@ -30,8 +36,8 @@ export function adminShell({ active, title, sub, headerExtra = [], body, action 
 }
 
 /** Quick date ranges shared by the bills, summary and export screens. */
-export function rangeChips({ options, current, onPick }) {
-  const wrap = h('div', { class: 'chips wrap' });
+export function rangeChips({ options, cols, current, onPick }) {
+  const wrap = h('div', { class: `chips c${cols}` });
   for (const [label, key] of options) {
     const b = h('button', { class: 'chip', type: 'button', 'aria-pressed': String(current() === key), text: label });
     b.onclick = () => {

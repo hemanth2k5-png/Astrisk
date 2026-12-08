@@ -3,13 +3,17 @@
     python scripts/seed_user.py --pool-id ... --table astrisk-dev-main \
         --username asha --name "Asha (test)" --role worker
 
-Prompts for the password. Workers can then be added from the app's Workers screen; use this
+Prompts for the password (or reads it from the SEED_PASSWORD environment variable, for
+non-interactive use). Workers can then be added from the app's Workers screen; use this
 script for the first admins. An admin signs in with just the password the first time, and the
 app then walks them through setting up an authenticator app.
 """
 
 import argparse
 import getpass
+import os
+import sys
+from pathlib import Path
 
 import boto3
 
@@ -22,7 +26,7 @@ parser.add_argument("--role", choices=["worker", "admin"], default="worker")
 parser.add_argument("--region", default="ap-south-1")
 args = parser.parse_args()
 
-password = getpass.getpass("Password (min 10 chars, upper, lower, number): ")
+password = os.environ.get("SEED_PASSWORD") or getpass.getpass("Password (min 10 chars, upper, lower, number): ")
 idp = boto3.client("cognito-idp", region_name=args.region)
 
 created = idp.admin_create_user(
@@ -31,14 +35,11 @@ created = idp.admin_create_user(
 sub = next(a["Value"] for a in created["User"]["Attributes"] if a["Name"] == "sub")
 idp.admin_set_user_password(UserPoolId=args.pool_id, Username=args.username, Password=password, Permanent=True)
 idp.admin_add_user_to_group(UserPoolId=args.pool_id, Username=args.username, GroupName=args.role)
-boto3.resource("dynamodb", region_name=args.region).Table(args.table).put_item(
-    Item={
-        "pk": f"USER#{sub}",
-        "sk": "META",
-        "active": True,
-        "role": args.role,
-        "display_name": args.name,
-        "username": args.username,
-    }
-)
+# Write the app's user record the same way the app does, so the admin Associates list sees it.
+os.environ["TABLE_NAME"] = args.table
+os.environ.setdefault("AWS_DEFAULT_REGION", args.region)
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+from app import db  # noqa: E402
+
+db.put_user(sub, args.username, args.name, args.role)
 print(f"Created {args.role} {args.username} ({sub})")

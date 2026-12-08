@@ -147,9 +147,12 @@ def _dump_items(items) -> list[dict]:
     return [{"description": i.description, "amount": i.amount} for i in items]
 
 
-def create_bill(user: dict, data: BillCreate) -> dict:
+def create_bill(user: dict, data: BillCreate, entered_by: dict | None = None) -> dict:
+    """user owns the bill (Attended by). entered_by is who saved it, when that is someone else
+    (an admin entering a bill for an associate); retries are matched on whoever saved it."""
+    caller = entered_by or user
     if data.client_id:
-        existing = _get_idempotent(user["sub"], data.client_id)
+        existing = _get_idempotent(caller["sub"], data.client_id)
         if existing:
             return existing
 
@@ -182,6 +185,9 @@ def create_bill(user: dict, data: BillCreate) -> dict:
         "total": _total(items),
         "payment_mode": data.payment_mode,
     }
+    if caller["sub"] != user["sub"]:
+        bill["entered_by"] = caller["sub"]
+        bill["entered_by_name"] = caller.get("display_name", "")
     bill.update(_bill_keys(bill))
 
     tx = [{"Put": {"TableName": settings.table_name, "Item": bill, "ConditionExpression": "attribute_not_exists(pk)"}}]
@@ -190,7 +196,7 @@ def create_bill(user: dict, data: BillCreate) -> dict:
             {
                 "Put": {
                     "TableName": settings.table_name,
-                    "Item": {"pk": f"IDEM#{user['sub']}#{data.client_id}", "sk": "META", "bill_no": bill_no},
+                    "Item": {"pk": f"IDEM#{caller['sub']}#{data.client_id}", "sk": "META", "bill_no": bill_no},
                     "ConditionExpression": "attribute_not_exists(pk)",
                 }
             }
@@ -199,7 +205,7 @@ def create_bill(user: dict, data: BillCreate) -> dict:
         _client().transact_write_items(TransactItems=tx)
     except ClientError as e:
         if e.response["Error"]["Code"] == "TransactionCanceledException" and data.client_id:
-            existing = _get_idempotent(user["sub"], data.client_id)  # lost a race with a retry
+            existing = _get_idempotent(caller["sub"], data.client_id)  # lost a race with a retry
             if existing:
                 return existing
         raise

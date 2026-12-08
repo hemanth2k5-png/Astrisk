@@ -1,7 +1,7 @@
 import json
 from datetime import date, timedelta
 
-from fastapi import FastAPI, Query, Response
+from fastapi import FastAPI, HTTPException, Query, Response
 from mangum import Mangum
 
 from . import auth, db
@@ -50,7 +50,20 @@ def me(user: dict = User):
 
 @app.post("/bills", status_code=201)
 def create_bill(data: BillCreate, user: dict = User):
-    return bill_view(db.create_bill(user, data))
+    """Associates bill for themselves. Admins bill for themselves or for an active associate;
+    the bill then belongs to that associate and records which admin entered it."""
+    owner = user
+    if user.get("role") == "admin":
+        if not auth.mfa_ok(user):
+            raise HTTPException(status_code=403, detail="authenticator_required")
+        if data.attended_by and data.attended_by != user["sub"]:
+            target = db.get_user(data.attended_by)
+            if not target or not target.get("active") or target.get("role") != "worker":
+                raise HTTPException(status_code=422, detail="choose an active associate")
+            owner = {**target, "sub": data.attended_by}
+    elif data.attended_by and data.attended_by != user["sub"]:
+        raise HTTPException(status_code=403, detail="only admins can bill for someone else")
+    return bill_view(db.create_bill(owner, data, entered_by=user))
 
 
 @app.get("/bills")

@@ -3,7 +3,7 @@ import io
 import time
 
 import pytest
-from conftest import add_user
+from conftest import TEST_COMPANY, add_user
 
 BILL = {
     "customer_name": "Test Customer",
@@ -236,14 +236,14 @@ def test_a_busy_month_fits_in_one_response(world, client, login, table):
     from datetime import UTC, datetime, timedelta
     from decimal import Decimal
 
-    from app import db
+    from app import db, keys
 
     base = datetime(2026, 11, 1, 6, 0, tzinfo=UTC)
     with table.batch_writer() as batch:
         for n in range(3000):
             when = base + timedelta(days=n % 30, minutes=n % 600)
             bill = {
-                "pk": f"BILL#D-{n + 1:06d}", "sk": "META", "type": "bill", "bill_no": f"D-{n + 1:06d}", "status": "active",
+                "pk": keys.bill(TEST_COMPANY, f"D-{n + 1:06d}"), "company_id": TEST_COMPANY, "sk": "META", "type": "bill", "bill_no": f"D-{n + 1:06d}", "status": "active",
                 "worker_id": f"w{n % 8}", "worker_name": f"Worker {n % 8}", "created_at": db.iso(when), "updated_at": db.iso(when),
                 "day": db.ist_day(when), "edited": False, "version": 1, "customer_name": f"Customer {n}", "phone": "9876543210",
                 "pin_code": "600001", "address": "12 Sample Road, Sample Layout, Sampletown", "machine_model": "Washer FL-7",
@@ -272,11 +272,11 @@ def test_a_busy_month_fits_in_one_response(world, client, login, table):
 def test_create_worker_who_can_then_sign_in_to_the_app(world, client, login):
     login("a1")
     r = client.post("/admin/users", json={"username": "Arun.S", "display_name": "Arun S", "password": "Passw0rd123"})
-    assert r.status_code == 201 and r.json()["username"] == "arun.s" and r.json()["role"] == "worker"
-    assert ("create", "arun.s") in world.calls
+    assert r.status_code == 201 and r.json()["username"] == "d.arun.s" and r.json()["role"] == "worker"
+    assert ("create", "d.arun.s") in world.calls  # the company code is put in front
     names = [u["display_name"] for u in client.get("/admin/users").json()["items"]]
     assert "Arun S" in names
-    login("sub-arun.s")
+    login("sub-d.arun.s")
     assert client.get("/me").json()["name"] == "Arun S"
 
 
@@ -359,7 +359,7 @@ def test_last_admin_guard_blocks_revoking_the_final_active_admin(world, client, 
     real = db.list_users
     login("a1")
     # The caller (a1) is active, so "others" would include a1. Hide a1 from the list to model the last-admin case.
-    monkeypatch.setattr(db, "list_users", lambda: [u for u in real() if u["pk"] != "USER#a1"])
+    monkeypatch.setattr(db, "list_users", lambda cid: [u for u in real(cid) if u["pk"] != "USER#a1"])
     r = client.post("/admin/users/a2/revoke")
     assert r.status_code == 409 and "last active admin" in r.json()["detail"]
 
@@ -472,12 +472,16 @@ def test_stale_admin_edit_is_rejected(world, client, login):
 def test_admin_phone_edit_moves_phone_index(world, client, login, table):
     from boto3.dynamodb.conditions import Key
 
+    from app import keys
+
     no = make_bill(client, login, "w1")
     login("a1")
     client.patch(f"/admin/bills/{no}", json={"version": 1, "phone": "9000000000"})
-    hit = table.query(IndexName="gsi3", KeyConditionExpression=Key("gsi3pk").eq("PHONE#9000000000"))
+    hit = table.query(IndexName="gsi3", KeyConditionExpression=Key("gsi3pk").eq(keys.phone(TEST_COMPANY, "9000000000")))
     assert [i["bill_no"] for i in hit["Items"]] == [no]
-    miss = table.query(IndexName="gsi3", KeyConditionExpression=Key("gsi3pk").eq("PHONE#9876543210"))
+    miss = table.query(
+        IndexName="gsi3", KeyConditionExpression=Key("gsi3pk").eq(keys.phone(TEST_COMPANY, "9876543210"))
+    )
     assert miss["Items"] == []
 
 
@@ -493,18 +497,11 @@ def test_admin_edit_unknown_bill_and_no_authenticator(world, client, login):
 
 
 @pytest.fixture()
-def strict(monkeypatch):
-    from app import config
+def strict(table):
+    from app import db
 
-    biz = {
-        **config._PLACEHOLDER_BUSINESS,
-        "required_fields": ["pin_code", "address", "machine_model", "machine_serial"],
-    }
-    monkeypatch.setattr(config, "business", lambda: biz)
-    from app import main, models
-
-    monkeypatch.setattr(models, "business", lambda: biz)
-    monkeypatch.setattr(main, "business", lambda: biz)  # /config reads it too
+    biz = {"required_fields": ["pin_code", "address", "machine_model", "machine_serial"]}
+    db.update_company(TEST_COMPANY, biz)
     return biz
 
 

@@ -17,7 +17,7 @@ This file is the single source of truth for requirements, decisions and architec
 | Phases 0-6 | Done (admin MFA enforcement is built but switched off until go-live): repo and bootstrap, CI/CD, DynamoDB and Cognito, worker API and app, admin screens and API (bills, cancel, summary, export, workers, authenticator set-up) |
 | Phase 7 | Deployed: alert topic and CloudTrail (bootstrap), 9 alarms (`modules/monitoring`), restore-test script and runbook (`docs/runbooks/monitoring-and-restore.md`). Alert email tested 2026-12-06; restore test passed 2026-12-08 (repeat once real bills exist). **Pending:** a rehearsal of a table recovery |
 | Dev deploy | Deployed 2026-12-08 (CloudFront was blocked by AWS account verification until then; see `docs/issues-log.md`). First admin user not created yet |
-| Next | Test the deployed app with the test users (created 2026-12-08), client answers on the open items, then the production cut-over |
+| Next | Multi-company support (`docs/plans/multi-company.md`, awaiting owner review), then the `prod` stack and go-live |
 
 ---
 
@@ -52,7 +52,7 @@ This repo is **public** and is a portfolio piece.
 ## 4. Context and goals
 
 - **First client:** a small home-appliance service and repair business in India (Tamil Nadu). Workers visit customers' homes, repair appliances, replace parts and collect payment on the spot. Today they write bills by hand in a carbon-copy bill book titled "Invoice cum Receipt".
-- **Version 1 serves only this one business.** Reuse for other small businesses is a possible future step, so business details must be configuration, not hard-coded.
+- **One app serves many small businesses (owner decision, 2026-12-09).** The first client goes live first. Each company's data is kept apart by a permanent company ID inside every database key (see section 11a and `docs/plans/multi-company.md`). Business details are configuration per company, not hard-coded.
 - **Owner's goals:** (a) a real, deployed system in daily use; (b) a portfolio project for junior cloud engineering roles. Cloud credibility should come from doing simple things properly (IaC, CI/CD, monitoring, backups, least privilege, cost control), not from unnecessary complexity.
 - **Scale:** 5–10 workers, each creating 5–10 bills a day: about 25–100 bills a day, 750–3,000 a month.
 - **Budget:** running costs of about ₹200–500 a month after free credits. The design must cost close to nothing when idle.
@@ -234,8 +234,9 @@ A5-style portrait page, print-friendly (mostly black on white), matching the pap
 ## 11. Environments and accounts
 
 - **Dev:** the owner's AWS account. Fake data only. Stays up afterwards as the public portfolio demo (destroy or scale down between sessions to control cost).
-- **Production:** the client's own AWS account, in the client's name with the client's payment card and MFA on the root user. The owner gets his own IAM admin login with MFA (never the root login).
-- The same Terraform code deploys to both accounts. Real customer data never goes into the dev account.
+- **Production (owner decision, 2026-12-09, replaces "the client's own AWS account"):** the first client runs in the **owner's own AWS account**, as a **separate stack** from dev (its own Cognito users, table, API, site, alarms), because the owner is the only person who manages the app and does not want a second account to look after. Real customer data goes only into that stack, never into the dev stack. Trade-offs accepted: client data shares an account (and credits and bill) with the demo, so the owner's own login needs MFA and the stack needs its own budget and alarms; moving the client to an account of their own later means a new bootstrap there plus a data export and import, which is doable because everything is Terraform.
+- **One app, many companies (owner decision, 2026-12-09):** every company's bills, associates and admins live in the same stack and the same table, kept apart by a permanent company ID in every key; the server takes the company from the signed-in user's record, never from the request. Stacks are `dev` (fake data only) and `prod` (every real company). The client's name never appears in the repo: company details live only in the git-ignored `local/` folder and, at runtime, in that company's settings record.
+- The same Terraform code deploys every stack. Real customer data never goes into the dev stack.
 - **AWS plan:** the production account must be on the **Paid plan** (the Free plan account closes after 6 months or when credits run out). New-customer Free Tier credits still apply on the Paid plan.
 - Some things don't move with the code (e.g. any verified sender identities); handle per account.
 
@@ -245,7 +246,7 @@ A5-style portrait page, print-friendly (mostly black on white), matching the pap
 
 Build the app **generic**; customise it for each company **later, mainly the bill**. So:
 
-- One deployment still serves one business (no multi-tenancy, section 12). Different companies get their own deployment of the same code.
+- One deployment serves every company. Company-specific wording and options are held in each company's settings record (company ID in the key), not in a separate deployment. See `docs/plans/multi-company.md`.
 - Anything company-specific is **configuration, not code**: business details (already in SSM), bill number prefix, payment modes, bill layout and wording (title, notes such as "Goods once sold...", which fields appear, labels), and later tax fields (GSTIN etc.).
 - Do not hard-code the first client's wording, fields or layout in the PDF renderer or the frontend. Today's `pdf.py` and bill form are the generic default template. When a company needs a different bill, add a template/config option rather than forking the code.
 - Customising a bill for a company is done with the project skill `company-bill` (`.claude/skills/company-bill/`, script `backend/scripts/company_bill.py`): it takes the company's details, validates them, writes the SSM configuration and renders a preview PDF. Company details live only under the git-ignored `local/` folder. Do not run it unprompted, and ask before changing code for something the config options cannot express (owner, 2026-12-05).
@@ -255,7 +256,7 @@ Build the app **generic**; customise it for each company **later, mainly the bil
 ## 12. Out of scope for v1
 
 - GST compliance (but don't block adding GSTIN, HSN/SAC codes and tax breakdown later).
-- Multiple businesses (multi-tenancy).
+- A screen for creating companies or a super-admin role (companies are created by a script for now).
 - Native Android or iOS apps.
 - Automatic SMS or WhatsApp messages.
 - Cash-handover tracking.
@@ -280,7 +281,7 @@ Build the app **generic**; customise it for each company **later, mainly the bil
 | O10 | Whether workers see their own earnings totals | **Decided (client, 2026-12-09): no, only the owner sees earnings.** This is how it works today |
 | O11 | Admin screen designs | **Done** (mockups in `docs/design/`, see section 9). Owner to review |
 | O12 | Workers' phones | **Answered (client, 2026-12-09): everyone uses their own phone, with mobile data** |
-| O13 | Written agreement with the client: confidentiality, code ownership (client can keep running it), consent to a public repo | Owner to arrange |
+| O13 | Written agreement with the client: confidentiality, code ownership (client can keep running it), consent to a public repo | **Owner decision (2026-12-09): not needed now.** This is an informal arrangement; the legal side is handled when the app goes into real production use. The client's name stays out of the public repo regardless |
 
 ---
 

@@ -41,16 +41,31 @@ def _create_table():
     return ddb.Table("astrisk-test-main")
 
 
+TEST_COMPANY = "co_test000001"  # code "D", so bills are D-000001, D-000002, ...
+OTHER_COMPANY = "co_other00002"  # code "ACME"
+
+
 @pytest.fixture()
 def table():
     with mock_aws():
         db._table.cache_clear()
-        yield _create_table()
+        db.reset_settings_cache()
+        t = _create_table()
+        db.create_company("D", {"name": "Test Co"}, company_id=TEST_COMPANY)
+        yield t
         db._table.cache_clear()
+        db.reset_settings_cache()
 
 
-def add_user(table, sub, name, role="worker", active=True):
-    db.put_user(sub, sub, name, role, active)  # username == sub keeps tests simple
+@pytest.fixture()
+def other_company(table):
+    """A second company in the same table, for tests that must prove the two stay apart."""
+    db.create_company("ACME", {"name": "Acme Repairs", "payment_modes": ["Cash", "Card"]}, company_id=OTHER_COMPANY)
+    return OTHER_COMPANY
+
+
+def add_user(table, sub, name, role="worker", active=True, company=TEST_COMPANY):
+    db.put_user(company, sub, sub, name, role, active)  # username == sub keeps tests simple
 
 
 class FakeIdp:

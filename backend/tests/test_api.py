@@ -1,4 +1,6 @@
-from conftest import add_user
+from conftest import TEST_COMPANY, add_user
+
+from app import keys
 
 BILL = {
     "customer_name": "Test Customer",
@@ -93,7 +95,7 @@ def test_cancelled_bill_is_hidden_from_worker(table, client, login):
     login("w1")
     no = client.post("/bills", json=BILL).json()["bill_no"]
     table.update_item(
-        Key={"pk": f"BILL#{no}", "sk": "META"},
+        Key={"pk": keys.bill(TEST_COMPANY, no), "sk": "META"},
         UpdateExpression="SET #s = :c",
         ExpressionAttributeNames={"#s": "status"},
         ExpressionAttributeValues={":c": "cancelled"},
@@ -139,24 +141,25 @@ def test_pdf_survives_non_latin_text(table, client, login):
     assert client.get(f"/bills/{no}/pdf").status_code == 200
 
 
-def test_public_config_needs_no_login(table, client, login):
+def test_config_needs_login_and_is_the_callers_company(table, other_company, client, login):
     login(None)
+    assert client.get("/config").status_code == 401
+    add_user(table, "w1", "Worker One")
+    add_user(table, "x1", "Acme Person", company=other_company)
+    login("w1")
     body = client.get("/config").json()
-    assert body["business_name"] and body["payment_modes"] == ["Cash", "UPI", "Cheque"]
+    assert body["business_name"] == "Test Co" and body["payment_modes"] == ["Cash", "UPI", "Cheque"]
+    login("x1")
+    body = client.get("/config").json()
+    assert body["business_name"] == "Acme Repairs" and body["payment_modes"] == ["Cash", "Card"]
 
 
-def test_payment_modes_and_bill_text_come_from_config(table, client, login, monkeypatch):
-    from app import config, pdf
+def test_payment_modes_and_bill_text_come_from_config(table, client, login):
+    from app import db
 
-    custom = {
-        **config._PLACEHOLDER_BUSINESS,
-        "payment_modes": ["Cash", "Card"],
-        "bill_title": "Tax Bill",
-        "bill_note": "Thanks!",
-    }
-    monkeypatch.setattr(config, "business", lambda: custom)
-    monkeypatch.setattr("app.models.business", lambda: custom)
-    monkeypatch.setattr(pdf, "business", lambda: custom)
+    db.update_company(
+        TEST_COMPANY, {"payment_modes": ["Cash", "Card"], "bill_title": "Tax Bill", "bill_note": "Thanks!"}
+    )
     setup_users(table)
     login("w1")
     assert client.post("/bills", json={**BILL, "payment_mode": "UPI"}).status_code == 422

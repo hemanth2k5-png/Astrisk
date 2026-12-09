@@ -5,7 +5,7 @@ variable "project" {
 }
 
 variable "environment" {
-  description = "Environment this AWS account hosts. One account per environment."
+  description = "Environment this stack is for. An account can host both: apply the same code twice, with separate state."
   type        = string
 
   validation {
@@ -76,4 +76,16 @@ variable "cloudtrail_retention_days" {
   description = "How long audit logs are kept."
   type        = number
   default     = 365
+}
+
+variable "create_account_resources" {
+  description = "Account-level resources (state bucket, budget) exist once per account. True for the first environment; false when adding another environment (prod) to the same account."
+  type        = bool
+  default     = true
+}
+
+variable "audited_environments" {
+  description = "Environments whose app table gets its writes recorded by CloudTrail. Used only where the trail is created."
+  type        = list(string)
+  default     = ["dev"]
 }

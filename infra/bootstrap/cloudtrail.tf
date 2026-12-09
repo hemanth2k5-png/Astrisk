@@ -200,7 +200,7 @@ resource "aws_cloudtrail" "main" {
     }
     field_selector {
       field       = "resources.ARN"
-      starts_with = ["arn:${local.partition}:dynamodb:${var.aws_region}:${local.account_id}:table/${local.name_prefix}-main"]
+      starts_with = [for e in var.audited_environments : "arn:${local.partition}:dynamodb:${var.aws_region}:${local.account_id}:table/${var.project}-${e}-main"]
     }
   }
 

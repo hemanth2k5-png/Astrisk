@@ -1,6 +1,6 @@
 output "state_bucket" {
   description = "Put this in backend.hcl for every stack in this account."
-  value       = aws_s3_bucket.tfstate.id
+  value       = local.state_bucket_name
 }
 
 output "github_plan_role_arn" {

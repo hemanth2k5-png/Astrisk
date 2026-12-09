@@ -16,9 +16,8 @@ locals {
     : data.aws_iam_openid_connect_provider.github[0].arn
   )
 
-  state_bucket_arn = aws_s3_bucket.tfstate.arn
-  boundary_name    = "${var.project}-workload-boundary-${var.environment}"
-  boundary_arn     = "arn:${local.partition}:iam::${local.account_id}:policy/${local.boundary_name}"
+  boundary_name = "${var.project}-workload-boundary-${var.environment}"
+  boundary_arn  = "arn:${local.partition}:iam::${local.account_id}:policy/${local.boundary_name}"
 
   arn_region_account = "${var.aws_region}:${local.account_id}"
 }

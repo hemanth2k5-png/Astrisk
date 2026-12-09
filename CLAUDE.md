@@ -66,7 +66,7 @@ There are exactly two roles.
 
 ### Worker
 - Logs in with **username and password**, no MFA.
-- Can **create, view and edit only their own bills**, and mark calls as done with no bill.
+- Can **create and view only their own bills**, and mark calls as done with no bill. **They cannot edit a bill once it is saved** (client, 2026-12-09): a mistake is corrected by an admin.
 - Sees their own work history (section 6.6).
 - Does **not** see the admin summary or other workers' bills.
 - Password reset is done by an admin (no self-service reset, so no email or SMS is needed).
@@ -75,7 +75,7 @@ There are exactly two roles.
 ### Admin
 - Two admins at launch: the business owner and the developer. **Same role, separate logins**, so the edit log shows who did what.
 - **MFA required** using a free authenticator app (TOTP). No SMS. **Switched off for now** (owner, 2026-12-05): the enforcement is built and tested but sits behind `require_admin_mfa` (Terraform; the module default is true, the dev environment sets false). Switch it on before the system goes online, in dev as the public demo and in production.
-- Can see all bills and calls, search everything, view the summary, cancel bills, export data, and add, reset or revoke worker accounts, and create bills for themselves or on behalf of an associate (owner, 2026-12-08).
+- Can see all bills and calls, search everything, view the summary, **edit and cancel bills**, export data, and add, reset or revoke worker accounts, and create bills for themselves or on behalf of an associate (owner, 2026-12-08).
 - Each admin can recover the other's account.
 - There are no managers or other roles.
 
@@ -96,11 +96,11 @@ There are exactly two roles.
 - Numbers are assigned by the server when the bill is saved (an atomic counter), never reused, including after cancellation.
 
 ### 6.3 Editing and the edit log
-- Bill amounts and details **can be edited after creation**.
+- Bill amounts and details **can be edited after creation, by admins only** (client, 2026-12-09). Associates cannot edit a saved bill; an unsent offline draft can still be changed before it is saved.
 - Every change writes a log entry with: bill, field, old value, new value, who, when. Written atomically with the edit.
 - **The app offers no way to edit or delete log entries**, for anyone.
 - Known limit: an AWS admin could alter the database directly. CloudTrail records access; accept and document this.
-- How customers get a corrected bill is parked (the customer may already hold the old PDF). For now: after editing, the worker re-shares the PDF.
+- How customers get a corrected bill is parked (the customer may already hold the old PDF). For now: after an admin edits, the admin re-shares the PDF from the admin bill screen.
 
 ### 6.4 Cancellation
 - **Only admins** can cancel a bill. There is no hard delete.
@@ -204,12 +204,12 @@ Warm paper look with ruled lines, echoing the bill book workers already use. Mob
 1. **Login** — app name with the slogan "Every call, billed right." under it, username, password, Sign in, "Forgot your password? Ask your admin to reset it."
 2. **New bill** ("Invoice cum receipt") — "No. assigned on save" + date; customer name, phone, pin code, address, machine model, serial, date of purchase, customer ID; particulars table with "Add item"; auto total and amount in words; payment mode (Cash / UPI / Cheque); **Save and share PDF**; **Mark call done, no bill**.
 3. **My work** (history) — header with worker name, search, filter chips, list grouped by day (name, bill no., payment mode, time, amount, share icon; no-bill calls; "Edited" badge); bottom bar with New bill and No bill.
-4. **Bill detail** — bill summary card, Share PDF, Download, Print, Edit, note that edits are logged.
+4. **Bill detail** — bill summary card, Share PDF, Download, Print, and (admins only) Edit, with a note that edits are logged. Associates see "Ask your admin to correct it".
 
 ### Admin screens (designed; references in `docs/design/`)
 Bottom tab bar: Bills, Summary, Workers, Export. **Admins can create bills** (owner, 2026-12-08): the form has an "Attended by" list with the admin first and then the active associates. A bill entered for an associate belongs to that associate (their history, their summary totals, they can edit it) and records which admin entered it (`entered_by`). Admin bills need the authenticator when `require_admin_mfa` is on.
 5. **All bills** (`admin-bills-and-detail`) — search by bill number or phone; date chips; worker and payment filters; "show cancelled"; rows grouped by day, including no-bill calls, with "Edited" and "Cancelled" badges.
-6. **Admin bill detail** — the bill card, edit history shown open, Share/Download PDF, Cancel with a confirm step. No reason field is required.
+6. **Admin bill detail** — the bill card, edit history shown open, Share/Download PDF, Edit, Cancel with a confirm step. No reason field is required.
 7. **Summary** (`admin-summary-and-export`) — amount collected, calls billed vs not billed, by worker, by payment mode. Cancelled bills are left out of totals.
 8. **Export** — date range, Download CSV (cancelled bills included and marked).
 9. **Workers** (`admin-workers-and-enrol`) — list with active/switched-off state; add worker, reset password, switch off/on, reset another admin's authenticator.
@@ -271,15 +271,15 @@ Build the app **generic**; customise it for each company **later, mainly the bil
 | O1 | Repo has an MIT `LICENSE`, which conflicts with the "no permissive license" decision | Owner to decide: remove it or replace it before any code is pushed |
 | O2 | Bill number prefix | Parked (config value) |
 | O3 | Cognito hosted login vs custom login screen | **Decided (owner): custom login screen in the app** |
-| O4 | Which bill fields are mandatory | Parked; assume name, phone, at least one line item and payment mode are required |
-| O5 | Payment modes | Assumed Cash, UPI, Cheque |
-| O6 | Labour/visit charges vs parts | Parked; line items are free text for now |
-| O7 | Signatures on the digital bill; keep "goods once sold" note | Parked |
-| O8 | How long after creation a worker can edit a bill | Parked; assume no time limit |
-| O9 | Corrected-bill process for customers who already have the old PDF | Parked |
-| O10 | Whether workers see their own earnings totals | Pending client confirmation; currently no |
+| O4 | Which bill fields are mandatory | Client (2026-12-09, relayed by owner): everything offered is important, so pin code, address, machine model and serial number become required too. **Built** as the configurable `required_fields` option (generic default: none); set for this client's deployment through the `company-bill` skill |
+| O5 | Payment modes | Client (2026-12-09): **Cash and UPI only**. This is configuration for the client's deployment (`payment_modes`), not a change to the generic default |
+| O6 | Labour/visit charges vs parts | **Decided (client, 2026-12-09, clarified by owner):** line items stay free text; associates type a "Service charge" line themselves. No change to the app |
+| O7 | Signatures on the digital bill; keep "goods once sold" note | Client (2026-12-09): "no need". Read as: no signature space and no "goods once sold" note. The note is already off by default (`bill_note` empty), so this is configuration. **Owner to confirm the reading** |
+| O8 | How long after creation a worker can edit a bill | Client (2026-12-09): **associates cannot edit a bill once saved**. Only admins edit. **Built 2026-12-09**: only admins edit (`PATCH /admin/bills/{no}`); associates have no Edit |
+| O9 | Corrected-bill process for customers who already have the old PDF | Client (2026-12-09): follows O8, so corrections are made by an admin. Whether a corrected bill is marked "Revised" was not answered |
+| O10 | Whether workers see their own earnings totals | **Decided (client, 2026-12-09): no, only the owner sees earnings.** This is how it works today |
 | O11 | Admin screen designs | **Done** (mockups in `docs/design/`, see section 9). Owner to review |
-| O12 | Workers' phones (personal vs business, all have smartphones with data) | Pending client confirmation |
+| O12 | Workers' phones | **Answered (client, 2026-12-09): everyone uses their own phone, with mobile data** |
 | O13 | Written agreement with the client: confidentiality, code ownership (client can keep running it), consent to a public repo | Owner to arrange |
 
 ---

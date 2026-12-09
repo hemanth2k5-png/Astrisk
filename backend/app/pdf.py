@@ -9,7 +9,6 @@ from datetime import UTC, datetime
 
 from fpdf import FPDF
 
-from .config import business
 from .db import IST
 from .money import amount_in_words, format_inr
 
@@ -23,8 +22,8 @@ def _fmt_date(iso_utc: str) -> str:
     return dt.astimezone(IST).strftime("%d-%m-%Y")
 
 
-def render_bill(bill: dict) -> bytes:
-    biz = business()
+def render_bill(bill: dict, biz: dict) -> bytes:
+    """biz is the company's settings (db.company_settings)."""
     pdf = FPDF(orientation="P", unit="mm", format="A5")
     pdf.set_auto_page_break(auto=True, margin=12)
     pdf.set_margins(10, 10, 10)

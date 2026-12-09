@@ -13,8 +13,7 @@ from pydantic import BaseModel, Field, field_validator
 
 from . import auth, db, idp
 from .auth import Admin
-from .config import business
-from .models import BillPatch, normalize_phone
+from .models import BillPatch, check_bill_rules, normalize_phone
 from .money import to_money
 from .pdf import render_bill
 from .views import admin_row, bill_view
@@ -30,7 +29,15 @@ MAX_RANGE_DAYS = 93
 def audit(admin: dict, action: str, target: str = "") -> None:
     """One structured line per admin action, for CloudWatch."""
     log.warning(
-        json.dumps({"audit": action, "by": admin["sub"], "by_name": admin.get("display_name"), "target": target})
+        json.dumps(
+            {
+                "audit": action,
+                "company": admin.get("company_id"),
+                "by": admin["sub"],
+                "by_name": admin.get("display_name"),
+                "target": target,
+            }
+        )
     )
 
 
@@ -47,24 +54,25 @@ def _range(start: date | None, end: date | None, default_days: int = 7) -> tuple
 # --- bills -----------------------------------------------------------------------------
 
 
-def _bill_candidates(term: str, digits: str) -> list[str]:
-    """Ways an admin might type a bill number: as is, capitals, or just the number (124 -> D-000124)."""
+def _bill_candidates(term: str, digits: str, code: str) -> list[str]:
+    """Ways an admin might type a bill number: as is, capitals, or just the number (124 -> ACME-000124)."""
     tries = [term, term.upper()]
     if digits == term and len(digits) <= 6:
-        tries.append(f"{business()['bill_prefix']}{int(digits):06d}")
+        tries.append(f"{code}-{int(digits):06d}")
     return list(dict.fromkeys(tries))
 
 
-def _search(term: str, digits: str, start_day: str, end_day: str) -> list[dict]:
+def _search(admin: dict, term: str, digits: str, start_day: str, end_day: str) -> list[dict]:
+    co = admin["company_id"]
     if not term:
-        return db.list_range(start_day, end_day)
-    for candidate in _bill_candidates(term, digits):
-        bill = db.get_bill(candidate)
+        return db.list_range(co, start_day, end_day)
+    for candidate in _bill_candidates(term, digits, db.company_settings(co)["code"]):
+        bill = db.get_bill(co, candidate)
         if bill:
             return [bill]
     if digits:  # not a bill number: treat it as a customer phone
         try:
-            return db.list_by_phone(normalize_phone(digits), start_day, end_day)
+            return db.list_by_phone(co, normalize_phone(digits), start_day, end_day)
         except ValueError:
             return []
     return []
@@ -85,7 +93,7 @@ def list_bills(
     term = q.strip()
     digits = re.sub(r"\D", "", term)
 
-    items = _search(term, digits, start_day, end_day)
+    items = _search(admin, term, digits, start_day, end_day)
 
     rows = []
     for item in items:
@@ -102,8 +110,8 @@ def list_bills(
     return {"items": rows[:limit], "truncated": len(rows) > limit, "start": start_day, "end": end_day}
 
 
-def _bill(bill_no: str) -> dict:
-    bill = db.get_bill(bill_no)
+def _bill(admin: dict, bill_no: str) -> dict:
+    bill = db.get_bill(admin["company_id"], bill_no)
     if not bill:
         raise db.NotFound(bill_no)
     return bill
@@ -111,12 +119,16 @@ def _bill(bill_no: str) -> dict:
 
 @router.get("/bills/{bill_no}")
 def get_bill(bill_no: str, admin: dict = Admin):
-    return bill_view(_bill(bill_no))
+    return bill_view(_bill(admin, bill_no))
 
 
 @router.patch("/bills/{bill_no}")
 def edit_bill(bill_no: str, patch: BillPatch, admin: dict = Admin):
     """Only admins edit a saved bill (client decision, 2026-12-09). Every change is logged with the admin's name."""
+    try:
+        check_bill_rules(db.company_settings(admin["company_id"]), patch.model_dump(), only=patch.model_fields_set)
+    except ValueError as e:
+        raise HTTPException(status_code=422, detail=str(e)) from e
     bill = db.update_bill(admin, bill_no, patch)
     audit(admin, "edit_bill", bill_no)
     return bill_view(bill)
@@ -124,14 +136,15 @@ def edit_bill(bill_no: str, patch: BillPatch, admin: dict = Admin):
 
 @router.get("/bills/{bill_no}/log")
 def bill_log(bill_no: str, admin: dict = Admin):
-    _bill(bill_no)
-    return {"items": [{k: e[k] for k in ("field", "old", "new", "by_name", "at")} for e in db.get_log(bill_no)]}
+    _bill(admin, bill_no)
+    log_rows = db.get_log(admin["company_id"], bill_no)
+    return {"items": [{k: e[k] for k in ("field", "old", "new", "by_name", "at")} for e in log_rows]}
 
 
 @router.get("/bills/{bill_no}/pdf")
 def bill_pdf(bill_no: str, admin: dict = Admin):
     return Response(
-        content=render_bill(_bill(bill_no)),
+        content=render_bill(_bill(admin, bill_no), db.company_settings(admin["company_id"])),
         media_type="application/pdf",
         headers={"Content-Disposition": f'inline; filename="{bill_no}.pdf"', "Cache-Control": "no-store"},
     )
@@ -161,7 +174,7 @@ def summary(
     by_worker: dict[str, dict] = {}
     by_mode: dict[str, dict] = {}
 
-    for item in db.list_range(start_day, end_day):
+    for item in db.list_range(admin["company_id"], start_day, end_day):
         w = by_worker.setdefault(
             item["worker_id"],
             {
@@ -232,7 +245,7 @@ def export_csv(admin: dict = Admin, start: date | None = None, end: date | None 
     out.write("﻿")  # lets Excel read names in any script correctly
     writer = csv.writer(out)
     writer.writerow(CSV_COLUMNS)
-    for item in db.list_range(start_day, end_day):
+    for item in db.list_range(admin["company_id"], start_day, end_day):
         if item["type"] != "bill":
             continue
         created = db.datetime.fromisoformat(item["created_at"].replace("Z", "+00:00")).astimezone(db.IST)
@@ -299,8 +312,8 @@ def _user_view(user: dict, mfa: bool | None = None) -> dict:
     return view
 
 
-def _target(user_id: str) -> dict:
-    user = db.get_user(user_id)
+def _target(admin: dict, user_id: str) -> dict:
+    user = db.get_company_user(admin["company_id"], user_id)  # another company's user reads as missing
     if not user:
         raise db.NotFound(user_id)
     return {**user, "sub": user_id}
@@ -320,28 +333,31 @@ def _idp(call, *args):
 @router.get("/users")
 def list_users(admin: dict = Admin):
     users = []
-    for u in db.list_users():
+    for u in db.list_users(admin["company_id"]):
         mfa = None
         if u.get("role") == "admin":
             try:
                 mfa = idp.mfa_enrolled(u["username"])
             except (idp.IdpError, KeyError):
                 mfa = None
-        users.append(_user_view({**u, "sub": u["pk"].removeprefix("USER#")}, mfa))
+        users.append(_user_view(u, mfa))
     return {"items": users}
 
 
 @router.post("/users", status_code=201)
 def create_worker(data: NewWorker, admin: dict = Admin):
-    sub = _idp(idp.create_worker, data.username, data.password)
-    user = db.put_user(sub, data.username, data.display_name, "worker")
-    audit(admin, "create_worker", data.username)
+    # Cognito usernames are shared by every company, so each company's start with its code (acme.ravi).
+    prefix = db.company_settings(admin["company_id"])["code"].lower() + "."
+    username = data.username if data.username.startswith(prefix) else prefix + data.username
+    sub = _idp(idp.create_worker, username, data.password)
+    user = db.put_user(admin["company_id"], sub, username, data.display_name, "worker")
+    audit(admin, "create_worker", username)
     return _user_view({**user, "sub": sub})
 
 
 @router.post("/users/{user_id}/password")
 def reset_password(user_id: str, data: NewPassword, admin: dict = Admin):
-    target = _target(user_id)
+    target = _target(admin, user_id)
     if user_id == admin["sub"]:
         raise HTTPException(status_code=400, detail="Ask the other admin to change your password.")
     _idp(idp.set_password, target["username"], data.password)
@@ -352,13 +368,12 @@ def reset_password(user_id: str, data: NewPassword, admin: dict = Admin):
 
 @router.post("/users/{user_id}/revoke")
 def revoke(user_id: str, admin: dict = Admin):
-    target = _target(user_id)
+    target = _target(admin, user_id)
     if user_id == admin["sub"]:
         raise HTTPException(status_code=400, detail="You cannot switch yourself off.")
     if target.get("role") == "admin" and target.get("active"):
-        others = [
-            u for u in db.list_users() if u.get("role") == "admin" and u.get("active") and u["pk"] != target["pk"]
-        ]
+        people = db.list_users(admin["company_id"])
+        others = [u for u in people if u.get("role") == "admin" and u.get("active") and u["pk"] != target["pk"]]
         if not others:
             raise HTTPException(status_code=409, detail="That is the last active admin.")
     db.set_user_active(user_id, False)  # first: the app refuses them from this moment
@@ -370,7 +385,7 @@ def revoke(user_id: str, admin: dict = Admin):
 
 @router.post("/users/{user_id}/restore")
 def restore(user_id: str, admin: dict = Admin):
-    target = _target(user_id)
+    target = _target(admin, user_id)
     _idp(idp.enable, target["username"])
     db.set_user_active(user_id, True)
     audit(admin, "restore", target["username"])
@@ -380,7 +395,7 @@ def restore(user_id: str, admin: dict = Admin):
 @router.post("/users/{user_id}/reset-authenticator")
 def reset_authenticator(user_id: str, admin: dict = Admin):
     """Recovery for an admin who lost their phone. The other admin runs it."""
-    target = _target(user_id)
+    target = _target(admin, user_id)
     if target.get("role") != "admin":
         raise HTTPException(status_code=400, detail="Only admins have an authenticator.")
     if user_id == admin["sub"]:

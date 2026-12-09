@@ -7,8 +7,7 @@ from mangum import Mangum
 from . import auth, db
 from .admin import router as admin_router
 from .auth import User
-from .config import business
-from .models import BillCreate
+from .models import BillCreate, check_bill_rules
 from .pdf import render_bill
 from .views import bill_view, summary
 
@@ -32,10 +31,15 @@ def preflight(path: str):
     return Response(status_code=204)
 
 
+@app.exception_handler(db.CompanyMissing)
+async def _company_missing(_, __):
+    return Response(status_code=403, content='{"detail":"account is not active"}', media_type="application/json")
+
+
 @app.get("/config")
-def public_config():
-    """Unauthenticated: only what the login screen and form need. No customer data."""
-    biz = business()
+def company_config(user: dict = User):
+    """The signed-in user's company: what the form needs. No customer data."""
+    biz = db.company_settings(user["company_id"])
     return {
         "business_name": biz["name"],
         "payment_modes": biz["payment_modes"],
@@ -57,12 +61,17 @@ def me(user: dict = User):
 def create_bill(data: BillCreate, user: dict = User):
     """Associates bill for themselves. Admins bill for themselves or for an active associate;
     the bill then belongs to that associate and records which admin entered it."""
+    biz = db.company_settings(user["company_id"])
+    try:
+        check_bill_rules(biz, data.model_dump())
+    except ValueError as e:
+        raise HTTPException(status_code=422, detail=str(e)) from e
     owner = user
     if user.get("role") == "admin":
         if not auth.mfa_ok(user):
             raise HTTPException(status_code=403, detail="authenticator_required")
         if data.attended_by and data.attended_by != user["sub"]:
-            target = db.get_user(data.attended_by)
+            target = db.get_company_user(user["company_id"], data.attended_by)
             if not target or not target.get("active") or target.get("role") != "worker":
                 raise HTTPException(status_code=422, detail="choose an active associate")
             owner = {**target, "sub": data.attended_by}
@@ -93,7 +102,7 @@ def list_bills(
     needle = q.strip().lower()
     digits = "".join(c for c in needle if c.isdigit())
     result = []
-    for item in db.list_for_worker(user["sub"], start_day, end_day):
+    for item in db.list_for_worker(user["company_id"], user["sub"], start_day, end_day):
         if kind != "all" and item["type"] != kind:
             continue
         if needle:
@@ -115,14 +124,15 @@ def get_bill(bill_no: str, user: dict = User):
 @app.get("/bills/{bill_no}/log")
 def bill_log(bill_no: str, user: dict = User):
     db.get_bill_for(user, bill_no)  # ownership check
-    return {"items": [{k: e[k] for k in ("field", "old", "new", "by_name", "at")} for e in db.get_log(bill_no)]}
+    entries = db.get_log(user["company_id"], bill_no)
+    return {"items": [{k: e[k] for k in ("field", "old", "new", "by_name", "at")} for e in entries]}
 
 
 @app.get("/bills/{bill_no}/pdf")
 def bill_pdf(bill_no: str, user: dict = User):
     bill = db.get_bill_for(user, bill_no)
     return Response(
-        content=render_bill(bill),
+        content=render_bill(bill, db.company_settings(user["company_id"])),
         media_type="application/pdf",
         headers={"Content-Disposition": f'inline; filename="{bill_no}.pdf"', "Cache-Control": "no-store"},
     )

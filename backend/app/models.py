@@ -2,17 +2,9 @@ import re
 from datetime import date
 from decimal import Decimal
 
-from pydantic import BaseModel, Field, field_validator, model_validator
+from pydantic import BaseModel, Field, field_validator
 
-from .config import business
 from .money import to_money
-
-
-def check_payment_mode(value: str | None) -> str | None:
-    """Allowed modes are configuration (open item O5), not code."""
-    if value is not None and value not in business()["payment_modes"]:
-        raise ValueError("unknown payment mode")
-    return value
 
 
 def normalize_phone(value: str) -> str:
@@ -44,10 +36,14 @@ class LineItem(BaseModel):
         return to_money(v)
 
 
-def check_required_fields(values: dict, only: set[str] | None = None) -> None:
-    """Companies can insist on more bill fields (configuration). With `only`, just check those
-    (an edit that leaves a field alone must not fail because of it)."""
-    for field in business().get("required_fields", []):
+def check_bill_rules(settings: dict, values: dict, only: set[str] | None = None) -> None:
+    """A company's own rules (payment modes, required fields) are settings, not code, so the
+    routes check them with that company's settings. With `only`, just those fields are checked
+    (an edit that leaves a field alone must not fail because of it). Raises ValueError."""
+    mode = values.get("payment_mode")
+    if mode is not None and (only is None or "payment_mode" in only) and mode not in settings["payment_modes"]:
+        raise ValueError("unknown payment mode")
+    for field in settings.get("required_fields", []):
         if only is not None and field not in only:
             continue
         value = values.get(field)
@@ -68,16 +64,6 @@ class BillFields(BaseModel):
     customer_id: str = Field(default="", max_length=50)
     items: list[LineItem] = Field(min_length=1, max_length=30)
     payment_mode: str
-
-    @field_validator("payment_mode")
-    @classmethod
-    def check_mode(cls, v: str) -> str:
-        return check_payment_mode(v)
-
-    @model_validator(mode="after")
-    def check_required(self):
-        check_required_fields(self.model_dump())
-        return self
 
     @field_validator("phone")
     @classmethod
@@ -116,16 +102,6 @@ class BillPatch(BaseModel):
     customer_id: str | None = Field(default=None, max_length=50)
     items: list[LineItem] | None = Field(default=None, min_length=1, max_length=30)
     payment_mode: str | None = None
-
-    @field_validator("payment_mode")
-    @classmethod
-    def check_mode(cls, v: str | None) -> str | None:
-        return check_payment_mode(v)
-
-    @model_validator(mode="after")
-    def check_required(self):
-        check_required_fields(self.model_dump(), only=self.model_fields_set)
-        return self
 
     @field_validator("phone")
     @classmethod

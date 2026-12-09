@@ -4,7 +4,7 @@
 
 Reads a JSON file of company details, checks them, then writes next to it:
 
-  business.json   what goes into the SSM parameter /astrisk/<env>/business
+  business.json   the company's settings, ready for scripts/create_company.py
   preview.pdf     a sample bill drawn by the real renderer (app/pdf.py), with fake customer data
 
 Company details are real data: keep the files under local/ (git-ignored), never in a tracked path.
@@ -12,8 +12,10 @@ The script refuses to write anywhere git would track. It never talks to AWS; it 
 to run once you have looked at the preview.
 
 Accepted keys (all optional except name; the rest fall back to the generic defaults):
-  name, tagline, address, phones (list, or one comma-separated string), bill_prefix,
+  name, code, tagline, address, phones (list, or one comma-separated string),
   bill_title, bill_note, payment_modes, required_fields (lists, or comma-separated strings)
+  code is the company's permanent short code (1-6 capital letters or digits). It starts every bill
+  number (ACME-000124) and every username (acme.ravi), and cannot be changed once the company exists.
 """
 
 import json
@@ -34,7 +36,7 @@ KEYS = {
     "tagline",
     "address",
     "phones",
-    "bill_prefix",
+    "code",
     "bill_title",
     "bill_note",
     "payment_modes",
@@ -77,15 +79,11 @@ def validate(details: dict) -> tuple[dict, list[str], list[str]]:
             if not re.fullmatch(r"[+\d][\d\s-]{5,17}", p):
                 errors.append(f"Phone '{p}' does not look like a phone number.")
 
-    if "bill_prefix" in details:
-        prefix = str(details["bill_prefix"]).strip()
-        config["bill_prefix"] = prefix
-        if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9-]{0,5}", prefix):
-            errors.append("bill_prefix must be 1-6 letters, digits or dashes, e.g. 'INV-'.")
-        elif prefix != prefix.upper():
-            warnings.append(
-                f"bill_prefix '{prefix}' is not upper case. Search accepts any case, but capitals look neater."
-            )
+    if "code" in details:
+        code = str(details["code"]).strip()
+        config["code"] = code
+        if not re.fullmatch(r"[A-Z0-9]{1,6}", code):
+            errors.append("code must be 1-6 capital letters or digits, e.g. 'ACME'. It cannot be changed later.")
 
     if "payment_modes" in details:
         modes = _listish(details["payment_modes"])
@@ -126,9 +124,9 @@ def _tracked_path(path: Path) -> bool:
     return r.returncode == 1  # 0 = ignored, 1 = not ignored, 128 = not a repo
 
 
-def sample_bill(prefix: str, modes: list[str]) -> dict:
+def sample_bill(code: str, modes: list[str]) -> dict:
     return {
-        "bill_no": f"{prefix}000124",
+        "bill_no": f"{code}-000124",
         "status": "active",
         "created_at": datetime.now(UTC).isoformat(),
         "customer_name": "Sample Customer",
@@ -176,26 +174,22 @@ def main(argv: list[str]) -> int:
     from app import config as app_config
     from app import pdf
 
-    merged = {**app_config._PLACEHOLDER_BUSINESS, **config}
-    original = pdf.business
-    pdf.business = lambda: merged  # draw with these details instead of reading SSM
-    try:
-        preview = pdf.render_bill(sample_bill(merged["bill_prefix"], merged["payment_modes"]))
-    finally:
-        pdf.business = original
+    merged = {**app_config.DEFAULT_COMPANY_SETTINGS, **config}
+    preview = pdf.render_bill(sample_bill(config.get("code", "ACME"), merged["payment_modes"]), merged)
     (out / "business.json").write_text(json.dumps(config, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
     (out / "preview.pdf").write_bytes(preview)
 
     print(f"Wrote {out / 'business.json'}")
     print(f"Wrote {out / 'preview.pdf'}  (sample customer, fake data)")
-    print("\nWhen the preview looks right, apply it to an environment (this changes a live setting):")
+    print("\nWhen the preview looks right, create the company (or update its settings) in an environment.")
+    print("This changes live data, so run it only when you mean to:")
     value = (out / "business.json").as_posix()
-    print(f'  aws ssm put-parameter --name /astrisk/<env>/business --type String --overwrite --value "file://{value}"')
-    print("The API re-reads the parameter every 5 minutes, so the change shows within about that long.")
+    print(f"  python scripts/create_company.py --table astrisk-<env>-main --details {value}")
+    print("A new company needs a code in the details. An existing company is found by its code and its")
+    print("settings are updated (the code itself never changes). The API picks up changed settings within")
+    print("about 5 minutes.")
     print()
-    print("If this environment already has bills:")
-    print("  - A new bill_prefix applies to new bills only. Typing just the digits in admin search (124) looks")
-    print("    for the NEW prefix, so older bills must be searched with their full number.")
+    print("If the company already has bills:")
     print("  - Removing a payment mode: old bills that used it cannot be edited until an admin picks a current one.")
     print("  - required_fields applies to new bills and to any field an admin changes; bills saved earlier keep")
     print("    their blanks until someone edits that field.")

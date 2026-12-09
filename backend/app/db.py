@@ -1,6 +1,8 @@
 """DynamoDB access. Key design is documented in docs/data-model.md."""
 
 import json
+import secrets
+import time
 import uuid
 from datetime import UTC, date, datetime, timedelta, timezone
 from decimal import Decimal
@@ -10,12 +12,12 @@ import boto3
 from boto3.dynamodb.conditions import Key
 from botocore.exceptions import ClientError
 
-from .config import business, settings
+from . import keys
+from .config import DEFAULT_COMPANY_SETTINGS, settings
 from .models import BillCreate, BillPatch
 from .money import to_money
 
 IST = timezone(timedelta(hours=5, minutes=30))
-USERS_PARTITION = "USERS"
 
 # Bill fields a worker may edit, in the order they are logged.
 EDITABLE = (
@@ -38,6 +40,10 @@ class NotFound(Exception):
 
 class Conflict(Exception):
     pass
+
+
+class CompanyMissing(Exception):
+    """A signed-in user points at a company with no settings record. Requests are refused."""
 
 
 def now() -> datetime:
@@ -72,27 +78,122 @@ def _client():
     return table().meta.client
 
 
+# --- companies --------------------------------------------------------------
+
+SETTINGS_FIELDS = tuple(DEFAULT_COMPANY_SETTINGS)  # what a company may customise
+SETTINGS_CACHE_SECONDS = 300  # a changed setting shows within this long, even on a warm container
+_settings_cache: dict[str, tuple[float, dict]] = {}
+
+
+def new_company_id() -> str:
+    """Permanent, opaque, never shown to users and never accepted from a request."""
+    alphabet = "abcdefghijklmnopqrstuvwxyz0123456789"
+    return "co_" + "".join(secrets.choice(alphabet) for _ in range(10))
+
+
+def create_company(code: str, details: dict, company_id: str | None = None) -> dict:
+    """Create a company and reserve its code, in one transaction. The code is fixed once set."""
+    company_id = company_id or new_company_id()
+    item = {
+        "pk": keys.company(company_id),
+        "sk": "META",
+        "type": "company",
+        "company_id": company_id,
+        "code": code,
+        "created_at": iso(now()),
+        **{k: v for k, v in details.items() if k in SETTINGS_FIELDS},
+    }
+    lock = {"pk": keys.company_code(code), "sk": "META", "type": "company_code", "company_id": company_id}
+    cond = "attribute_not_exists(pk)"
+    tx = [
+        {"Put": {"TableName": settings.table_name, "Item": item, "ConditionExpression": cond}},
+        {"Put": {"TableName": settings.table_name, "Item": lock, "ConditionExpression": cond}},
+    ]
+    try:
+        _client().transact_write_items(TransactItems=tx)
+    except ClientError as e:
+        if e.response["Error"]["Code"] == "TransactionCanceledException":
+            raise Conflict(f"company code {code} is already in use") from e
+        raise
+    reset_settings_cache(company_id)
+    return item
+
+
+def update_company(company_id: str, details: dict) -> None:
+    """Change a company's settings. Its code and id cannot be changed."""
+    fields = {k: v for k, v in details.items() if k in SETTINGS_FIELDS}
+    if fields:
+        names = {f"#f{i}": k for i, k in enumerate(fields)}
+        values = {f":f{i}": v for i, v in enumerate(fields.values())}
+        table().update_item(
+            Key={"pk": keys.company(company_id), "sk": "META"},
+            UpdateExpression="SET " + ", ".join(f"#f{i} = :f{i}" for i in range(len(fields))),
+            ConditionExpression="attribute_exists(pk)",
+            ExpressionAttributeNames=names,
+            ExpressionAttributeValues=values,
+        )
+    reset_settings_cache(company_id)
+
+
+def get_company_by_code(code: str) -> dict | None:
+    lock = table().get_item(Key={"pk": keys.company_code(code), "sk": "META"}, ConsistentRead=True).get("Item")
+    if not lock:
+        return None
+    return table().get_item(Key={"pk": keys.company(lock["company_id"]), "sk": "META"}, ConsistentRead=True).get("Item")
+
+
+def company_settings(company_id: str) -> dict:
+    """The company's settings (defaults filled in), cached briefly. Fails closed: no record, no service."""
+    hit = _settings_cache.get(company_id)
+    if hit and time.monotonic() < hit[0]:
+        return hit[1]
+    item = table().get_item(Key={"pk": keys.company(company_id), "sk": "META"}, ConsistentRead=True).get("Item")
+    if not item:
+        raise CompanyMissing(company_id)
+    value = {**DEFAULT_COMPANY_SETTINGS, **{k: item[k] for k in SETTINGS_FIELDS if k in item}}
+    value["code"] = item["code"]
+    value["company_id"] = company_id
+    _settings_cache[company_id] = (time.monotonic() + SETTINGS_CACHE_SECONDS, value)
+    return value
+
+
+def reset_settings_cache(company_id: str | None = None) -> None:
+    if company_id is None:
+        _settings_cache.clear()
+    else:
+        _settings_cache.pop(company_id, None)
+
+
 # --- users -----------------------------------------------------------------
 
 
 def get_user(sub: str) -> dict | None:
     """Revocation check: one strongly consistent read per request."""
-    return table().get_item(Key={"pk": f"USER#{sub}", "sk": "META"}, ConsistentRead=True).get("Item")
+    return table().get_item(Key={"pk": keys.user(sub), "sk": "META"}, ConsistentRead=True).get("Item")
 
 
-def put_user(sub: str, username: str, display_name: str, role: str, active: bool = True) -> dict:
-    """Create the app-side record for a Cognito user. gsi2 lists everyone under one partition."""
+def get_company_user(company_id: str, sub: str) -> dict | None:
+    """A user of this company, or None: another company's user is reported as missing."""
+    user = get_user(sub)
+    if not user or user.get("company_id") != company_id:
+        return None
+    return user
+
+
+def put_user(company_id: str, sub: str, username: str, display_name: str, role: str, active: bool = True) -> dict:
+    """Create the app-side record for a Cognito user. gsi2 lists a company's people under one partition."""
     item = {
-        "pk": f"USER#{sub}",
+        "pk": keys.user(sub),
         "sk": "META",
         "type": "user",
+        "company_id": company_id,
         "sub": sub,
         "username": username,
         "display_name": display_name,
         "role": role,
         "active": active,
         "created_at": iso(now()),
-        "gsi2pk": USERS_PARTITION,
+        "gsi2pk": keys.users_partition(company_id),
         "gsi2sk": f"{display_name.lower()}#{sub}",
     }
     table().put_item(Item=item)
@@ -101,24 +202,24 @@ def put_user(sub: str, username: str, display_name: str, role: str, active: bool
 
 def set_user_active(sub: str, active: bool) -> None:
     table().update_item(
-        Key={"pk": f"USER#{sub}", "sk": "META"},
+        Key={"pk": keys.user(sub), "sk": "META"},
         UpdateExpression="SET active = :a",
         ConditionExpression="attribute_exists(pk)",
         ExpressionAttributeValues={":a": active},
     )
 
 
-def list_users() -> list[dict]:
-    resp = table().query(IndexName="gsi2", KeyConditionExpression=Key("gsi2pk").eq(USERS_PARTITION))
+def list_users(company_id: str) -> list[dict]:
+    resp = table().query(IndexName="gsi2", KeyConditionExpression=Key("gsi2pk").eq(keys.users_partition(company_id)))
     return resp["Items"]
 
 
 # --- bills -----------------------------------------------------------------
 
 
-def _next_seq() -> int:
+def _next_seq(company_id: str) -> int:
     resp = table().update_item(
-        Key={"pk": "COUNTER#bill", "sk": "META"},
+        Key={"pk": keys.bill_counter(company_id), "sk": "META"},
         UpdateExpression="ADD #n :one",
         ExpressionAttributeNames={"#n": "n"},
         ExpressionAttributeValues={":one": 1},
@@ -129,12 +230,13 @@ def _next_seq() -> int:
 
 def _bill_keys(bill: dict) -> dict:
     """Index attributes derived from the bill itself."""
+    co = bill["company_id"]
     return {
-        "gsi1pk": f"WORKER#{bill['worker_id']}",
+        "gsi1pk": keys.worker(co, bill["worker_id"]),
         "gsi1sk": f"{bill['created_at']}#{bill['bill_no']}",
-        "gsi2pk": f"DAY#{bill['day']}",
+        "gsi2pk": keys.day(co, bill["day"]),
         "gsi2sk": f"{bill['created_at']}#{bill['bill_no']}",
-        "gsi3pk": f"PHONE#{bill['phone']}",
+        "gsi3pk": keys.phone(co, bill["phone"]),
         "gsi3sk": f"{bill['created_at']}#{bill['bill_no']}",
     }
 
@@ -151,19 +253,24 @@ def create_bill(user: dict, data: BillCreate, entered_by: dict | None = None) ->
     """user owns the bill (Attended by). entered_by is who saved it, when that is someone else
     (an admin entering a bill for an associate); retries are matched on whoever saved it."""
     caller = entered_by or user
+    co = user["company_id"]
+    if caller["company_id"] != co:
+        raise ValueError("a bill cannot be entered across companies")
     if data.client_id:
-        existing = _get_idempotent(caller["sub"], data.client_id)
+        existing = _get_idempotent(co, caller["sub"], data.client_id)
         if existing:
             return existing
 
-    seq = _next_seq()  # a number is burned if the write below fails; never reused
-    bill_no = f"{business()['bill_prefix']}{seq:06d}"
+    code = company_settings(co)["code"]
+    seq = _next_seq(co)  # a number is burned if the write below fails; never reused
+    bill_no = f"{code}-{seq:06d}"
     created = now()
     items = _dump_items(data.items)
     bill = {
-        "pk": f"BILL#{bill_no}",
+        "pk": keys.bill(co, bill_no),
         "sk": "META",
         "type": "bill",
+        "company_id": co,
         "bill_no": bill_no,
         "status": "active",
         "worker_id": user["sub"],
@@ -196,7 +303,11 @@ def create_bill(user: dict, data: BillCreate, entered_by: dict | None = None) ->
             {
                 "Put": {
                     "TableName": settings.table_name,
-                    "Item": {"pk": f"IDEM#{caller['sub']}#{data.client_id}", "sk": "META", "bill_no": bill_no},
+                    "Item": {
+                        "pk": keys.idempotency(co, caller["sub"], data.client_id),
+                        "sk": "META",
+                        "bill_no": bill_no,
+                    },
                     "ConditionExpression": "attribute_not_exists(pk)",
                 }
             }
@@ -205,25 +316,26 @@ def create_bill(user: dict, data: BillCreate, entered_by: dict | None = None) ->
         _client().transact_write_items(TransactItems=tx)
     except ClientError as e:
         if e.response["Error"]["Code"] == "TransactionCanceledException" and data.client_id:
-            existing = _get_idempotent(caller["sub"], data.client_id)  # lost a race with a retry
+            existing = _get_idempotent(co, caller["sub"], data.client_id)  # lost a race with a retry
             if existing:
                 return existing
         raise
     return bill
 
 
-def _get_idempotent(sub: str, client_id: str) -> dict | None:
-    item = table().get_item(Key={"pk": f"IDEM#{sub}#{client_id}", "sk": "META"}, ConsistentRead=True).get("Item")
-    return get_bill(item["bill_no"]) if item else None
+def _get_idempotent(company_id: str, sub: str, client_id: str) -> dict | None:
+    key = {"pk": keys.idempotency(company_id, sub, client_id), "sk": "META"}
+    item = table().get_item(Key=key, ConsistentRead=True).get("Item")
+    return get_bill(company_id, item["bill_no"]) if item else None
 
 
-def get_bill(bill_no: str) -> dict | None:
-    return table().get_item(Key={"pk": f"BILL#{bill_no}", "sk": "META"}, ConsistentRead=True).get("Item")
+def get_bill(company_id: str, bill_no: str) -> dict | None:
+    return table().get_item(Key={"pk": keys.bill(company_id, bill_no), "sk": "META"}, ConsistentRead=True).get("Item")
 
 
 def get_bill_for(user: dict, bill_no: str) -> dict:
     """Workers see only their own bills; anything else is reported as missing."""
-    bill = get_bill(bill_no)
+    bill = get_bill(user["company_id"], bill_no)
     if not bill or bill["worker_id"] != user["sub"] or bill["status"] == "cancelled":
         raise NotFound(bill_no)
     return bill
@@ -237,7 +349,8 @@ def _stringify(field: str, value) -> str:
 
 def update_bill(editor: dict, bill_no: str, patch: BillPatch) -> dict:
     """Admins only (checked by the route). The log records the editor; the bill keeps its owner."""
-    bill = get_bill(bill_no)
+    co = editor["company_id"]
+    bill = get_bill(co, bill_no)
     if not bill:
         raise NotFound(bill_no)
     if bill["status"] != "active":
@@ -282,7 +395,7 @@ def update_bill(editor: dict, bill_no: str, patch: BillPatch) -> dict:
         sets.append("#tot = :tot")
     if "phone" in new_values:
         names["#g3"] = "gsi3pk"
-        values[":g3"] = f"PHONE#{new_values['phone']}"
+        values[":g3"] = keys.phone(co, new_values["phone"])
         sets.append("#g3 = :g3")
 
     tx = [
@@ -307,6 +420,7 @@ def update_bill(editor: dict, bill_no: str, patch: BillPatch) -> dict:
                         "pk": bill["pk"],
                         "sk": f"LOG#{iso(when)}#{uuid.uuid4().hex[:8]}",
                         "type": "log",
+                        "company_id": co,
                         "bill_no": bill_no,
                         "field": field,
                         "old": _stringify(field, bill.get(field)),
@@ -324,12 +438,12 @@ def update_bill(editor: dict, bill_no: str, patch: BillPatch) -> dict:
         if e.response["Error"]["Code"] == "TransactionCanceledException":
             raise Conflict("bill was changed elsewhere; reload and try again") from e
         raise
-    return get_bill(bill_no)
+    return get_bill(co, bill_no)
 
 
-def get_log(bill_no: str) -> list[dict]:
+def get_log(company_id: str, bill_no: str) -> list[dict]:
     resp = table().query(
-        KeyConditionExpression=Key("pk").eq(f"BILL#{bill_no}") & Key("sk").begins_with("LOG#"),
+        KeyConditionExpression=Key("pk").eq(keys.bill(company_id, bill_no)) & Key("sk").begins_with("LOG#"),
         ScanIndexForward=False,
     )
     return resp["Items"]
@@ -341,18 +455,20 @@ def get_log(bill_no: str) -> list[dict]:
 def create_call(user: dict) -> dict:
     created = now()
     call_id = uuid.uuid4().hex
+    co = user["company_id"]
     call = {
-        "pk": f"CALL#{call_id}",
+        "pk": keys.call(co, call_id),
         "sk": "META",
         "type": "call",
+        "company_id": co,
         "id": call_id,
         "worker_id": user["sub"],
         "worker_name": user.get("display_name", ""),
         "created_at": iso(created),
         "day": ist_day(created),
-        "gsi1pk": f"WORKER#{user['sub']}",
+        "gsi1pk": keys.worker(co, user["sub"]),
         "gsi1sk": f"{iso(created)}#{call_id}",
-        "gsi2pk": f"DAY#{ist_day(created)}",
+        "gsi2pk": keys.day(co, ist_day(created)),
         "gsi2sk": f"{iso(created)}#{call_id}",
     }
     table().put_item(Item=call)
@@ -362,14 +478,14 @@ def create_call(user: dict) -> dict:
 # --- worker history ----------------------------------------------------------
 
 
-def list_for_worker(sub: str, start_day: str, end_day: str, limit: int = 300) -> list[dict]:
+def list_for_worker(company_id: str, sub: str, start_day: str, end_day: str, limit: int = 300) -> list[dict]:
     """A worker's bills and calls, newest first, between two IST days (inclusive)."""
     lo, _ = day_bounds(start_day)
     _, hi = day_bounds(end_day)
     out: list[dict] = []
     kwargs = {
         "IndexName": "gsi1",
-        "KeyConditionExpression": Key("gsi1pk").eq(f"WORKER#{sub}") & Key("gsi1sk").between(lo, hi),
+        "KeyConditionExpression": Key("gsi1pk").eq(keys.worker(company_id, sub)) & Key("gsi1sk").between(lo, hi),
         "ScanIndexForward": False,
     }
     while len(out) < limit:
@@ -386,7 +502,8 @@ def list_for_worker(sub: str, start_day: str, end_day: str, limit: int = 300) ->
 
 def cancel_bill(admin: dict, bill_no: str) -> dict:
     """Mark a bill cancelled and log it, in one transaction. Never deletes; the number stays used."""
-    bill = get_bill(bill_no)
+    co = admin["company_id"]
+    bill = get_bill(co, bill_no)
     if not bill:
         raise NotFound(bill_no)
     if bill["status"] == "cancelled":
@@ -416,6 +533,7 @@ def cancel_bill(admin: dict, bill_no: str) -> dict:
                     "pk": bill["pk"],
                     "sk": f"LOG#{when}#{uuid.uuid4().hex[:8]}",
                     "type": "log",
+                    "company_id": co,
                     "bill_no": bill_no,
                     "field": "status",
                     "old": "active",
@@ -433,7 +551,7 @@ def cancel_bill(admin: dict, bill_no: str) -> dict:
         if e.response["Error"]["Code"] == "TransactionCanceledException":
             raise Conflict("this bill was just changed; reload and try again") from e
         raise
-    return get_bill(bill_no)
+    return get_bill(co, bill_no)
 
 
 def _query_all(**kwargs) -> list[dict]:
@@ -451,25 +569,25 @@ def days_between(start_day: str, end_day: str) -> list[str]:
     return [(start + timedelta(days=n)).isoformat() for n in range((end - start).days + 1)]
 
 
-def list_range(start_day: str, end_day: str) -> list[dict]:
+def list_range(company_id: str, start_day: str, end_day: str) -> list[dict]:
     """Every bill and call between two IST days (inclusive), newest first. One query per day."""
     items: list[dict] = []
     for day in reversed(days_between(start_day, end_day)):
         items.extend(
             _query_all(
                 IndexName="gsi2",
-                KeyConditionExpression=Key("gsi2pk").eq(f"DAY#{day}"),
+                KeyConditionExpression=Key("gsi2pk").eq(keys.day(company_id, day)),
                 ScanIndexForward=False,
             )
         )
     return items
 
 
-def list_by_phone(phone: str, start_day: str, end_day: str) -> list[dict]:
+def list_by_phone(company_id: str, phone: str, start_day: str, end_day: str) -> list[dict]:
     lo, _ = day_bounds(start_day)
     _, hi = day_bounds(end_day)
     return _query_all(
         IndexName="gsi3",
-        KeyConditionExpression=Key("gsi3pk").eq(f"PHONE#{phone}") & Key("gsi3sk").between(lo, hi),
+        KeyConditionExpression=Key("gsi3pk").eq(keys.phone(company_id, phone)) & Key("gsi3sk").between(lo, hi),
         ScanIndexForward=False,
     )

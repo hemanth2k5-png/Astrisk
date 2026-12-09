@@ -3,7 +3,7 @@
     python scripts/restore_test.py --table astrisk-dev-main
 
 Restores the table to a NEW table named <table>-restore-<date>, waits for it, then compares
-item counts per key prefix (BILL#, LOG#, CALL#, USER#, COUNTER#, IDEM#) with the live table and
+item counts per company and record type (BILL, LOG, CALL, COUNTER, IDEM, ...) with the live table and
 spot-checks that an edited bill still has its edit-log entries.
 
 It only reads the live table and never deletes anything. A restored table has no point-in-time
@@ -26,13 +26,21 @@ import boto3
 from boto3.dynamodb.conditions import Attr, Key
 
 
+def record_kind(pk: str) -> str:
+    """'<company id>/<record type>' for a company's records (CO#<id>#BILL#...), else the first part."""
+    if pk.startswith("CO#"):
+        _, company_id, rest = pk.split("#", 2)
+        return f"{company_id}/{rest.split('#', 1)[0]}"
+    return pk.split("#", 1)[0]
+
+
 def prefix_counts(table) -> Counter:
-    """Items per key prefix (the text before the first '#'), read consistently."""
+    """Items per company and record type, read consistently."""
     counts: Counter = Counter()
     kwargs = {"ProjectionExpression": "pk", "ConsistentRead": True}
     while True:
         page = table.scan(**kwargs)
-        counts.update(item["pk"].split("#", 1)[0] for item in page["Items"])
+        counts.update(record_kind(item["pk"]) for item in page["Items"])
         if "LastEvaluatedKey" not in page:
             return counts
         kwargs["ExclusiveStartKey"] = page["LastEvaluatedKey"]
@@ -47,7 +55,7 @@ def compare(source: Counter, restored: Counter, exact: bool = False) -> tuple[li
         verdict = (
             "same" if s == r else ("fewer (written since the restore point)" if r < s else "MORE than the live table")
         )
-        lines.append(f"  {prefix:<8} live {s:>6}   restored {r:>6}   {verdict}")
+        lines.append(f"  {prefix:<22} live {s:>6}   restored {r:>6}   {verdict}")
         if r > s:
             problems.append(f"{prefix}: restored table has more items than the live table")
         elif exact and r != s:
@@ -58,7 +66,10 @@ def compare(source: Counter, restored: Counter, exact: bool = False) -> tuple[li
 def edited_bill_has_log(table) -> str:
     """Find a bill that was edited and confirm its log entries came back. Returns a one-line result."""
     kwargs = {
-        "FilterExpression": Attr("sk").eq("META") & Attr("pk").begins_with("BILL#") & Attr("edited").eq(True),
+        "FilterExpression": Attr("sk").eq("META")
+        & Attr("pk").begins_with("CO#")
+        & Attr("pk").contains("#BILL#")
+        & Attr("edited").eq(True),
         "ProjectionExpression": "pk",
     }
     while True:
@@ -105,7 +116,7 @@ def main(argv: list[str]) -> int:
     print("Restored table is active.\n")
 
     lines, problems = compare(prefix_counts(ddb.Table(args.table)), prefix_counts(ddb.Table(target)), args.exact)
-    print("Item counts by key prefix:")
+    print("Item counts by company and record type:")
     print("\n".join(lines))
     spot = edited_bill_has_log(ddb.Table(target))
     print(f"\nSpot-check: {spot}")

@@ -5,7 +5,7 @@ description: Set up the bill for one company. Takes the company's details (name,
 
 # Company bill
 
-Astrisk's bill is generic. Everything company-specific is configuration (CLAUDE.md section 11a), held in one SSM parameter per deployment: `/astrisk/<env>/business`. This skill turns a company's details into that configuration and shows what the bill will look like.
+Astrisk's bill is generic. Everything company-specific is configuration (CLAUDE.md section 11a), held in the company's settings record (one per company, in the shared table). This skill turns a company's details into that configuration and shows what the bill will look like.
 
 ## Rules (the repo is public)
 
@@ -22,7 +22,7 @@ Astrisk's bill is generic. Everything company-specific is configuration (CLAUDE.
 | `tagline` | Line under the name | 80 chars |
 | `address` | Header address | 200 chars |
 | `phones` | Header phone line | up to 3 |
-| `bill_prefix` | Bill number prefix, e.g. `INV-` gives `INV-000124` | 1-6 letters, digits, dashes |
+| `code` | The company's permanent short code. It starts every bill number (`ACME-000124`) and every username (`acme.ravi`). Cannot be changed once the company exists | 1-6 capital letters or digits |
 | `bill_title` | Title above the bill number | 40 chars |
 | `bill_note` | Small print above the signature line (e.g. returns policy). Empty means none | 200 chars |
 | `payment_modes` | Choices on the bill form | 1-6 |
@@ -42,8 +42,8 @@ PDF text is Latin-1 only (built-in fonts), so Tamil or other scripts print as `?
 
    It prints errors (fix the details and run again), warnings (tell the owner), and writes `business.json` and `preview.pdf` beside the details file.
 4. Look at the preview (open the PDF, or convert it to an image and view it). Check that long names and addresses fit, the number format looks right, and the footer note reads well. Fix the details and rerun until it does. Tell the owner where `preview.pdf` is.
-5. When the owner approves, give them the `aws ssm put-parameter` command the script printed, with `<env>` filled in. The API re-reads the parameter every 5 minutes, so the change shows within about that long. For the dev stack that is `/astrisk/dev/business`.
-6. Before applying to an environment that already has bills, tell the owner two things (the script prints them too): a new `bill_prefix` applies to new bills only, and admin search by digits alone (`124`) looks for the new prefix, so older bills need their full number; and a payment mode that is removed leaves old bills that used it uneditable until an admin picks a current mode.
+5. When the owner approves, give them the `create_company.py` command the script printed, with `<env>` filled in. It creates the company (new permanent id) or updates the settings of the company with that code. The API picks up a change within about 5 minutes.
+6. Before updating a company that already has bills, tell the owner (the script prints it too): a payment mode that is removed leaves old bills that used it uneditable until an admin picks a current mode, and `required_fields` only applies to new bills and to fields an admin changes.
 7. Run `git status` and confirm nothing under `local/` shows up.
 
 ## When the company needs more than these options

@@ -35,6 +35,13 @@ def current_user(request: Request) -> dict:
     user = db.get_user(sub)
     if not user or not user.get("active"):
         raise HTTPException(status_code=403, detail="account is not active")
+    company_id = user.get("company_id")
+    if not company_id:
+        raise HTTPException(status_code=403, detail="account is not active")  # fail closed: no company, no access
+    try:
+        db.company_settings(company_id)
+    except db.CompanyMissing as e:
+        raise HTTPException(status_code=403, detail="account is not active") from e
     return {**user, "sub": sub}
 
 

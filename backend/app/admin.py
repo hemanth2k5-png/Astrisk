@@ -14,7 +14,7 @@ from pydantic import BaseModel, Field, field_validator
 from . import auth, db, idp
 from .auth import Admin
 from .config import business
-from .models import normalize_phone
+from .models import BillPatch, normalize_phone
 from .money import to_money
 from .pdf import render_bill
 from .views import admin_row, bill_view
@@ -112,6 +112,14 @@ def _bill(bill_no: str) -> dict:
 @router.get("/bills/{bill_no}")
 def get_bill(bill_no: str, admin: dict = Admin):
     return bill_view(_bill(bill_no))
+
+
+@router.patch("/bills/{bill_no}")
+def edit_bill(bill_no: str, patch: BillPatch, admin: dict = Admin):
+    """Only admins edit a saved bill (client decision, 2026-12-09). Every change is logged with the admin's name."""
+    bill = db.update_bill(admin, bill_no, patch)
+    audit(admin, "edit_bill", bill_no)
+    return bill_view(bill)
 
 
 @router.get("/bills/{bill_no}/log")

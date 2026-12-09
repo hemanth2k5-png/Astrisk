@@ -22,7 +22,12 @@ _PLACEHOLDER_BUSINESS = {
     "bill_title": "Invoice cum Receipt",
     "bill_note": "",
     "payment_modes": ["Cash", "UPI", "Cheque"],
+    # Extra bill fields a company insists on (names, phone, one item and payment mode are always required).
+    # Any of: pin_code, address, machine_model, machine_serial, customer_id, purchase_date.
+    "required_fields": [],
 }
+
+OPTIONAL_BILL_FIELDS = ("pin_code", "address", "machine_model", "machine_serial", "purchase_date", "customer_id")
 
 
 class Settings:

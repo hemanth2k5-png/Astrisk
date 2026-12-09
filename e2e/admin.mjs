@@ -62,7 +62,7 @@ await page.route('https://api.test/**', async (r) => {
   if (m === 'OPTIONS') return r.fulfill({ status: 204, headers: cors });
   const json = (body, status = 200) => r.fulfill({ status, headers: cors, json: body });
   log.push(`${m} ${p}`);
-  if (p === '/config') return json({ business_name: 'Sample Service Co.', payment_modes: ['Cash', 'UPI', 'Cheque'], bill_title: 'Invoice cum Receipt' });
+  if (p === '/config') return json({ business_name: 'Sample Service Co.', payment_modes: ['Cash', 'UPI', 'Cheque'], bill_title: 'Invoice cum Receipt', required_fields: [] });
   if (mode403) return json({ detail: mode403 }, 403);
   if (p === '/me') return json({ id: 'a1', name: 'Owner Admin', role: 'admin', authenticator: mfaOn });
   if (!mfaOn) return json({ detail: 'authenticator_required' }, 403);
@@ -90,6 +90,7 @@ await page.route('https://api.test/**', async (r) => {
     if (!b) return json({ detail: 'not found' }, 404);
     if (one[2] === '/log') return json({ items: b.edited ? [{ field: 'payment_mode', old: 'UPI', new: 'Cash', by_name: 'Meena T', at: new Date().toISOString() }] : [] });
     if (one[2] === '/cancel') { b.status = 'cancelled'; return json(b); }
+    if (m === 'PATCH') { Object.assign(b, JSON.parse(req.postData()), { edited: true, version: (b.version || 1) + 1 }); return json(b); }
     return json(b);
   }
   if (p === '/admin/summary') { const live = bills.filter((b) => b.status === 'active'); return json({ start: today, end: today, payment_mode: '', amount: live.reduce((s, b) => s + Number(b.total), 0).toFixed(2), billed: live.length, no_bill: 1, calls_total: live.length + 1, cancelled: bills.length - live.length, by_worker: [{ worker_id: 'w1', name: 'Ravi K', bills: 1, no_bill: 1, amount: '1200.00' }, { worker_id: 'w2', name: 'Meena T', bills: 1, no_bill: 0, amount: '850.00' }], by_mode: [{ mode: 'UPI', bills: 1, amount: '1200.00' }, { mode: 'Cash', bills: 1, amount: '850.00' }] }); }
@@ -146,11 +147,21 @@ await step('filters: worker, search, show cancelled', async () => {
   await page.locator('.badge', { hasText: 'Cancelled' }).waitFor();
   await page.getByLabel('Show cancelled bills').uncheck();
 });
-await step('admin bill detail shows edit history and has no Edit button', async () => {
+await step('admin bill detail shows edit history and an Edit button', async () => {
   await page.getByText('Third Person').click();
   await page.getByRole('heading', { name: 'Bill D-000003' }).waitFor();
   await page.getByText('Payment mode: UPI → Cash').waitFor({ timeout: 3000 });
-  if (await page.getByRole('button', { name: 'Edit', exact: true }).count()) throw new Error('admin can edit');
+  await page.getByRole('button', { name: 'Edit', exact: true }).waitFor();
+});
+await step('admin edits a saved bill through the admin API', async () => {
+  await page.getByRole('button', { name: 'Edit', exact: true }).click();
+  await page.getByRole('heading', { name: 'Edit D-000003' }).waitFor();
+  if (await page.locator('#attended').count()) throw new Error('Attended by shown while editing');
+  await page.getByRole('button', { name: 'UPI' }).click();
+  log.length = 0;
+  await page.getByRole('button', { name: 'Save changes' }).click();
+  await page.getByRole('heading', { name: 'Bill D-000003' }).waitFor({ timeout: 3000 });
+  if (!log.includes('PATCH /admin/bills/D-000003')) throw new Error('edit did not use the admin API: ' + log.join(','));
 });
 await step('cancel needs a confirmation, then the bill leaves the list', async () => {
   await page.getByRole('button', { name: 'Cancel bill' }).click();

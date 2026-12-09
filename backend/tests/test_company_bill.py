@@ -89,3 +89,15 @@ def test_invalid_details_write_nothing(tmp_path, monkeypatch):
     details.write_text(json.dumps({**GOOD, "name": ""}), encoding="utf-8")
     assert company_bill.main(["company_bill.py", str(details)]) == 1
     assert not (tmp_path / "business.json").exists()
+
+
+def test_required_fields_accepts_known_fields_as_list_or_string():
+    config, errors, _ = company_bill.validate({"name": "Acme", "required_fields": ["pin_code", "machine_serial"]})
+    assert not errors and config["required_fields"] == ["pin_code", "machine_serial"]
+    config, errors, _ = company_bill.validate({"name": "Acme", "required_fields": "address, machine_model"})
+    assert not errors and config["required_fields"] == ["address", "machine_model"]
+
+
+def test_required_fields_rejects_unknown_names():
+    _, errors, _ = company_bill.validate({"name": "Acme", "required_fields": ["pin_code", "colour"]})
+    assert any("colour" in e for e in errors)

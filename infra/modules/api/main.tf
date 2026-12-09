@@ -9,19 +9,6 @@ locals {
   issuer        = "https://cognito-idp.${data.aws_region.current.region}.amazonaws.com/${var.user_pool_id}"
 }
 
-# --- Business details (runtime config, kept out of the repo) -------------------
-
-resource "aws_ssm_parameter" "business" {
-  #checkov:skip=CKV2_AWS_34:Business name and address are printed on every bill; not secret
-  name  = var.business_param_name
-  type  = "String"
-  value = var.business_param_initial_value
-
-  lifecycle {
-    ignore_changes = [value] # real values are set by hand, not by Terraform
-  }
-}
-
 # --- Execution role -------------------------------------------------------------
 
 data "aws_iam_policy_document" "assume" {
@@ -67,12 +54,6 @@ data "aws_iam_policy_document" "lambda" {
       "cognito-idp:AdminSetUserMFAPreference",
     ]
     resources = [var.user_pool_arn]
-  }
-
-  statement {
-    sid       = "BusinessConfig"
-    actions   = ["ssm:GetParameter"]
-    resources = [aws_ssm_parameter.business.arn]
   }
 
   statement {
@@ -129,9 +110,8 @@ resource "aws_lambda_function" "api" {
 
   environment {
     variables = {
-      TABLE_NAME     = var.table_name
-      USER_POOL_ID   = var.user_pool_id
-      BUSINESS_PARAM = var.business_param_name
+      TABLE_NAME   = var.table_name
+      USER_POOL_ID = var.user_pool_id
 
       REQUIRE_ADMIN_MFA = tostring(var.require_admin_mfa)
     }
@@ -175,16 +155,6 @@ resource "aws_apigatewayv2_integration" "lambda" {
   integration_type       = "AWS_PROXY"
   integration_uri        = aws_lambda_function.api.invoke_arn
   payload_format_version = "2.0"
-}
-
-# The login screen needs the business name before anyone has signed in. The app
-# returns only that, the payment modes and the bill title: no customer data.
-resource "aws_apigatewayv2_route" "public_config" {
-  #checkov:skip=CKV_AWS_309:Intentionally open: the login screen needs the business name before sign-in; returns no customer data
-  api_id             = aws_apigatewayv2_api.http.id
-  route_key          = "GET /config"
-  target             = "integrations/${aws_apigatewayv2_integration.lambda.id}"
-  authorization_type = "NONE"
 }
 
 # Browsers send a preflight OPTIONS (without the token) before every call that

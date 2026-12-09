@@ -53,8 +53,8 @@ export async function api(path, { method = 'GET', body, raw = false } = {}) {
   return raw ? res : res.json();
 }
 
-/** Unauthenticated: business name and payment modes for the login screen and form. */
-export async function publicConfig() {
+/** The signed-in user's company: payment modes, bill title, required fields. */
+export async function companyConfig() {
   const res = await send('/config', { method: 'GET' });
   if (!res.ok) throw new ApiError(res.status, 'config unavailable');
   return res.json();

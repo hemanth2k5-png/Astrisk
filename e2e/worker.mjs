@@ -88,7 +88,7 @@ await step('sign in lands on My work', async () => {
   await page.getByRole('button', { name: 'Sign in' }).click();
   await page.getByRole('heading', { name: 'My work' }).waitFor({ timeout: 3000 });
   await page.getByText('Asha Test', { exact: true }).waitFor();
-  await page.getByText('Sample Service Co.', { exact: true }).waitFor();
+  if (await page.getByText('Sample Service Co.', { exact: true }).count()) throw new Error('company name should not show on My work');
 });
 await step('new bill: live total and words', async () => {
   await page.getByRole('button', { name: 'New bill' }).click();

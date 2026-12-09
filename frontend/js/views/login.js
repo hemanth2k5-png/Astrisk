@@ -10,7 +10,7 @@ export function loginView({ notice = '', onDone }) {
   let mfa = null;
 
   function credentials() {
-    const user = h('input', { id: 'u', type: 'text', autocomplete: 'username', autocapitalize: 'none', spellcheck: 'false', placeholder: 'e.g. first.last', required: true });
+    const user = h('input', { id: 'u', type: 'text', autocomplete: 'username', autocapitalize: 'none', spellcheck: 'false', placeholder: 'e.g. acme.ravi', required: true });
     const pass = h('input', { id: 'p', type: 'password', autocomplete: 'current-password', placeholder: '••••••••', required: true });
     const btn = h('button', { class: 'btn primary', type: 'submit', text: 'Sign in' });
     form.replaceChildren(

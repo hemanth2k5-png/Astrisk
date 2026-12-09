@@ -1,7 +1,7 @@
 // Offline shell. Network first, so a new release is picked up as soon as the
 // phone is online; the cache is only a fallback for no-signal moments.
 // API and sign-in calls (other origins) are never cached.
-const CACHE = 'astrisk-shell-v5';
+const CACHE = 'astrisk-shell-v6';
 const SHELL = [
   './', 'index.html', 'css/app.css', 'manifest.webmanifest', 'config.json',
   'js/app.js', 'js/api.js', 'js/auth.js', 'js/errors.js', 'js/drafts.js', 'js/money.js', 'js/share.js', 'js/ui.js',

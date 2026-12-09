@@ -75,7 +75,7 @@ await page.route('https://api.test/**', async (r) => {
     bills.unshift(created);
     return json(created, 201);
   }
-  if (p === '/admin/users' && m === 'POST') { const b = JSON.parse(req.postData()); users.push({ id: 'n' + users.length, username: b.username, display_name: b.display_name, role: 'worker', active: true }); return json({}, 201); }
+  if (p === '/admin/users' && m === 'POST') { const b = JSON.parse(req.postData()); users.push({ id: 'n' + users.length, username: b.username, display_name: b.display_name, role: 'worker', active: true }); return json({ username: 'acme.' + b.username }, 201); }
   const u = p.match(/^\/admin\/users\/([^/]+)\/(revoke|restore|password|reset-authenticator)$/);
   if (u) { const t = users.find((x) => x.id === u[1]); if (u[2] === 'revoke') t.active = false; if (u[2] === 'restore') t.active = true; return json({ ok: true }); }
   if (p === '/admin/bills') {

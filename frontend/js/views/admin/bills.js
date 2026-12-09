@@ -136,7 +136,7 @@ export function adminBillsView({ biz, account }) {
   return adminShell({
     active: 'bills',
     title: 'All bills',
-    sub: [biz?.business_name, 'Admin'],
+    sub: 'Admin',
     account,
     action: h('button', { class: 'btn primary small auto', type: 'button', onclick: () => (location.hash = '#/new') }, icon('plus'), 'New bill'),
     headerExtra: [

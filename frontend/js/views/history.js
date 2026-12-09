@@ -136,7 +136,7 @@ export function historyView({ user, biz, onSignOut }) {
     h(
       'header',
       { class: 'bar tall' },
-      h('div', { class: 'row spread' }, h('div', { class: 'titles' }, h('h1', { text: 'My work' }), h('span', { class: 'sub', text: user.name }), h('span', { class: 'sub', text: biz?.business_name || '' })), account.button),
+      h('div', { class: 'row spread' }, h('div', { class: 'titles' }, h('h1', { text: 'My work' }), h('span', { class: 'sub', text: user.name })), account.button),
       account.panel,
       h('label', { class: 'sr-only', for: 'q', text: 'Search' }),
       search,

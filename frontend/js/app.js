@@ -1,4 +1,4 @@
-import { ApiError, NetworkError, api, publicConfig } from './api.js';
+import { ApiError, NetworkError, api, companyConfig } from './api.js';
 import { AuthError, loadConfig, session, signOut } from './auth.js';
 import * as drafts from './drafts.js';
 import { clearToast, h, placeToast, toast } from './ui.js';
@@ -34,6 +34,7 @@ const show = (el) => {
 
 function showLogin(notice = '') {
   user = null;
+  biz = null;
   clearToast();
   show(loginView({ notice, onDone: () => { location.hash = '#/'; route(); } }));
 }
@@ -42,12 +43,20 @@ async function currentUser() {
   const s = session();
   if (user?.id === s.sub) return user;
   const cacheKey = `astrisk.user.${s.sub}`;
+  const bizKey = `astrisk.company.${s.sub}`;
   try {
     user = await api('/me');
     localStorage.setItem(cacheKey, JSON.stringify(user));
+    // The company's settings come after sign-in (the server knows which company this user is in).
+    if (user.authenticator !== false) {
+      biz = await companyConfig();
+      localStorage.setItem(bizKey, JSON.stringify(biz));
+    }
   } catch (e) {
     if (!(e instanceof NetworkError)) throw e;
-    user = JSON.parse(localStorage.getItem(cacheKey) || 'null') || { id: s.sub, name: s.username }; // offline: use what we saved
+    // offline: use what we saved, so the form and drafts still work
+    user = JSON.parse(localStorage.getItem(cacheKey) || 'null') || { id: s.sub, name: s.username };
+    biz = JSON.parse(localStorage.getItem(bizKey) || 'null');
   }
   return user;
 }
@@ -139,7 +148,6 @@ function trackOnline() {
 
 async function boot() {
   await loadConfig();
-  biz = await publicConfig().catch(() => null);
   trackOnline();
   addEventListener('hashchange', route);
   addEventListener('astrisk:enrol', () => { user = null; route(); });

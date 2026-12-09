@@ -115,7 +115,7 @@ If the phone was lost, reset their password too: anyone who knows the password c
 export function addWorkerView() {
   const err = h('p', { class: 'error', role: 'alert' });
   const name = h('input', { id: 'dn', type: 'text', autocomplete: 'off', placeholder: 'Full name' });
-  const user = h('input', { id: 'un', type: 'text', autocomplete: 'off', autocapitalize: 'none', spellcheck: 'false', placeholder: 'e.g. first.last' });
+  const user = h('input', { id: 'un', type: 'text', autocomplete: 'off', autocapitalize: 'none', spellcheck: 'false', placeholder: 'e.g. ravi' });
   const pw = passwordField('npw', 'Password', 'Tell them in person; they cannot reset it themselves.');
   const save = h('button', { class: 'btn dark', type: 'button', text: 'Create associate' });
   save.onclick = () =>
@@ -126,8 +126,8 @@ export function addWorkerView() {
         return;
       }
       try {
-        await api('/admin/users', { method: 'POST', body: { display_name: name.value, username: user.value, password: pw.input.value } });
-        toast(`${name.value.trim()} can now sign in.`);
+        const made = await api('/admin/users', { method: 'POST', body: { display_name: name.value, username: user.value, password: pw.input.value } });
+        toast(`${name.value.trim()} can sign in as ${made.username}.`);
         location.hash = '#/workers';
       } catch (e) {
         const msg = problem(e);
@@ -143,7 +143,7 @@ export function addWorkerView() {
       h('div', { class: 'titles' }, h('h1', { text: 'Add associate' }), h('span', { class: 'sub', text: 'They sign in with these details' }))),
     h('div', { class: 'scroll' },
       h('div', { class: 'field' }, h('label', { for: 'dn', text: 'Name on bills' }), name),
-      h('div', { class: 'field' }, h('label', { for: 'un', text: 'Username' }), user, h('span', { class: 'sub', text: 'Lowercase letters, numbers, dot, dash' })),
+      h('div', { class: 'field' }, h('label', { for: 'un', text: 'Username' }), user, h('span', { class: 'sub', text: 'Letters, numbers, dot, dash. Your company code is added in front.' })),
       pw.el, err, save),
   );
 }

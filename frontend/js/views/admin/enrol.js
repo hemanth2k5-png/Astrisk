@@ -14,7 +14,7 @@ export function enrolView({ biz, onDone, onSignOut }) {
     .then((secret) => {
       keyBox.textContent = secret.match(/.{1,4}/g).join(' ');
       const account = encodeURIComponent(session()?.username || 'admin');
-      const issuer = encodeURIComponent(biz?.business_name || 'Astrisk');
+      const issuer = encodeURIComponent('Astrisk');
       link.href = `otpauth://totp/${issuer}:${account}?secret=${secret}&issuer=${issuer}`;
       link.hidden = false;
       go.disabled = false;

@@ -2,7 +2,7 @@ import re
 from datetime import date
 from decimal import Decimal
 
-from pydantic import BaseModel, Field, field_validator
+from pydantic import BaseModel, Field, field_validator, model_validator
 
 from .config import business
 from .money import to_money
@@ -44,6 +44,17 @@ class LineItem(BaseModel):
         return to_money(v)
 
 
+def check_required_fields(values: dict, only: set[str] | None = None) -> None:
+    """Companies can insist on more bill fields (configuration). With `only`, just check those
+    (an edit that leaves a field alone must not fail because of it)."""
+    for field in business().get("required_fields", []):
+        if only is not None and field not in only:
+            continue
+        value = values.get(field)
+        if value is None or (isinstance(value, str) and not value.strip()):
+            raise ValueError(f"{field} is required")
+
+
 class BillFields(BaseModel):
     """Fields shared by create and edit (O4: name, phone, item and payment mode required)."""
 
@@ -62,6 +73,11 @@ class BillFields(BaseModel):
     @classmethod
     def check_mode(cls, v: str) -> str:
         return check_payment_mode(v)
+
+    @model_validator(mode="after")
+    def check_required(self):
+        check_required_fields(self.model_dump())
+        return self
 
     @field_validator("phone")
     @classmethod
@@ -105,6 +121,11 @@ class BillPatch(BaseModel):
     @classmethod
     def check_mode(cls, v: str | None) -> str | None:
         return check_payment_mode(v)
+
+    @model_validator(mode="after")
+    def check_required(self):
+        check_required_fields(self.model_dump(), only=self.model_fields_set)
+        return self
 
     @field_validator("phone")
     @classmethod

@@ -129,8 +129,8 @@ def test_range_is_validated_and_capped(world, client, login):
 
 def test_admin_reads_any_bill_log_and_pdf(world, client, login):
     no = make_bill(client, login, "w1")
-    client.patch(f"/bills/{no}", json={"version": 1, "payment_mode": "UPI"})
     login("a1")
+    client.patch(f"/admin/bills/{no}", json={"version": 1, "payment_mode": "UPI"})
     assert client.get(f"/admin/bills/{no}").json()["customer_name"] == "Test Customer"
     assert client.get(f"/admin/bills/{no}/log").json()["items"][0]["field"] == "payment_mode"
     pdf = client.get(f"/admin/bills/{no}/pdf")
@@ -148,9 +148,11 @@ def test_cancel_hides_from_worker_keeps_for_admin_and_logs(world, client, login)
     login("w1")
     assert client.get(f"/bills/{no}").status_code == 404
     assert client.get("/bills").json()["items"] == []
-    assert client.patch(f"/bills/{no}", json={"version": 2, "payment_mode": "UPI"}).status_code == 404
 
     login("a1")
+    assert (
+        client.patch(f"/admin/bills/{no}", json={"version": 2, "payment_mode": "UPI"}).status_code == 409
+    )  # cancelled
     assert client.get("/admin/bills").json()["items"] == []
     shown = client.get("/admin/bills?include_cancelled=true").json()["items"]
     assert [(i["bill_no"], i["status"]) for i in shown] == [(no, "cancelled")]
@@ -425,3 +427,112 @@ def test_admin_retry_for_associate_returns_the_same_bill(world, client, login):
     first = client.post("/bills", json=body).json()
     again = client.post("/bills", json=body).json()
     assert first["bill_no"] == again["bill_no"]
+
+
+# --- admin editing (associates cannot edit a saved bill) ------------------------
+
+
+def test_admin_edit_updates_bill_and_logs_the_admin(world, client, login):
+    no = make_bill(client, login, "w1")
+    login("a1")
+    r = client.patch(
+        f"/admin/bills/{no}",
+        json={"version": 1, "payment_mode": "UPI", "items": [{"description": "Capacitor", "amount": "500"}]},
+    )
+    assert r.status_code == 200
+    body = r.json()
+    assert (body["payment_mode"], body["total"], body["edited"], body["version"]) == ("UPI", "500.00", True, 2)
+    assert body["worker_id"] == "w1"  # still the associate's bill
+    log = {e["field"]: e for e in client.get(f"/admin/bills/{no}/log").json()["items"]}
+    assert set(log) == {"payment_mode", "items"}
+    assert log["payment_mode"]["old"] == "Cash" and log["payment_mode"]["new"] == "UPI"
+    assert log["payment_mode"]["by_name"] == "Admin One"
+    # the associate sees the corrected bill and the edited badge, but cannot edit it
+    login("w1")
+    assert client.get(f"/bills/{no}").json()["payment_mode"] == "UPI"
+    assert client.get("/bills").json()["items"][0]["edited"] is True
+
+
+def test_admin_edit_with_no_real_change_logs_nothing(world, client, login):
+    no = make_bill(client, login, "w1")
+    login("a1")
+    r = client.patch(f"/admin/bills/{no}", json={"version": 1, "payment_mode": "Cash"})
+    assert r.json()["version"] == 1 and r.json()["edited"] is False
+    assert client.get(f"/admin/bills/{no}/log").json()["items"] == []
+
+
+def test_stale_admin_edit_is_rejected(world, client, login):
+    no = make_bill(client, login, "w1")
+    login("a1")
+    assert client.patch(f"/admin/bills/{no}", json={"version": 1, "customer_name": "A"}).status_code == 200
+    assert client.patch(f"/admin/bills/{no}", json={"version": 1, "customer_name": "B"}).status_code == 409
+    assert client.get(f"/admin/bills/{no}").json()["customer_name"] == "A"
+
+
+def test_admin_phone_edit_moves_phone_index(world, client, login, table):
+    from boto3.dynamodb.conditions import Key
+
+    no = make_bill(client, login, "w1")
+    login("a1")
+    client.patch(f"/admin/bills/{no}", json={"version": 1, "phone": "9000000000"})
+    hit = table.query(IndexName="gsi3", KeyConditionExpression=Key("gsi3pk").eq("PHONE#9000000000"))
+    assert [i["bill_no"] for i in hit["Items"]] == [no]
+    miss = table.query(IndexName="gsi3", KeyConditionExpression=Key("gsi3pk").eq("PHONE#9876543210"))
+    assert miss["Items"] == []
+
+
+def test_admin_edit_unknown_bill_and_no_authenticator(world, client, login):
+    login("a1")
+    assert client.patch("/admin/bills/D-999999", json={"version": 1, "customer_name": "X"}).status_code == 404
+    no = make_bill(client, login, "w1")
+    login("a2")  # an admin without an authenticator is refused like every admin route
+    assert client.patch(f"/admin/bills/{no}", json={"version": 1, "customer_name": "X"}).status_code == 403
+
+
+# --- required fields are configuration -------------------------------------------
+
+
+@pytest.fixture()
+def strict(monkeypatch):
+    from app import config
+
+    biz = {
+        **config._PLACEHOLDER_BUSINESS,
+        "required_fields": ["pin_code", "address", "machine_model", "machine_serial"],
+    }
+    monkeypatch.setattr(config, "business", lambda: biz)
+    from app import main, models
+
+    monkeypatch.setattr(models, "business", lambda: biz)
+    monkeypatch.setattr(main, "business", lambda: biz)  # /config reads it too
+    return biz
+
+
+FULL = {"pin_code": "600001", "address": "1 Sample Road", "machine_model": "Model X", "machine_serial": "SN1"}
+
+
+def test_required_fields_default_is_the_generic_four(world, client, login):
+    """No configuration: only name, phone, an item and a payment mode are needed."""
+    login("w1")
+    assert client.post("/bills", json=BILL).status_code == 201
+
+
+def test_configured_required_fields_are_enforced_on_create(world, strict, client, login):
+    login("w1")
+    assert client.post("/bills", json=BILL).status_code == 422
+    for missing in FULL:
+        body = {**BILL, **{k: v for k, v in FULL.items() if k != missing}}
+        r = client.post("/bills", json=body)
+        assert r.status_code == 422 and missing in r.text, missing
+    assert client.post("/bills", json={**BILL, **FULL, "address": "   "}).status_code == 422  # blanks do not count
+    assert client.post("/bills", json={**BILL, **FULL}).status_code == 201
+
+
+def test_configured_required_fields_are_enforced_on_edit(world, strict, client, login):
+    no = make_bill(client, login, "w1", **FULL)
+    login("a1")
+    assert client.patch(f"/admin/bills/{no}", json={"version": 1, "address": ""}).status_code == 422
+    assert (
+        client.patch(f"/admin/bills/{no}", json={"version": 1, "customer_name": "Y"}).status_code == 200
+    )  # untouched fields are fine
+    assert client.get("/config").json()["required_fields"] == list(FULL)

@@ -69,7 +69,7 @@ async function route() {
     }
     if (page === 'bill' && arg) {
       const bill = await loadBill(arg);
-      return show(sub === 'edit' ? formView({ biz, mode: { kind: 'edit', bill } }) : detailView({ biz, bill }));
+      return show(detailView({ biz, bill })); // associates cannot edit a saved bill
     }
     show(historyView({ user: me, biz, onSignOut }));
   } catch (e) {
@@ -92,7 +92,11 @@ async function adminRoute(me, page, arg) {
     return show(enrolView({ biz, onSignOut, onDone: () => { user = null; location.hash = '#/'; route(); } }));
   }
   const account = { name: me.name || me.id, onSignOut };
-  if (page === 'bill' && arg) return show(detailView({ biz, bill: await loadBill(arg, { admin: true }), admin: true }));
+  if (page === 'bill' && arg) {
+    const bill = await loadBill(arg, { admin: true });
+    if (location.hash.split('/')[3] === 'edit' && bill.status !== 'cancelled') return show(formView({ biz, mode: { kind: 'edit', bill } }));
+    return show(detailView({ biz, bill, admin: true }));
+  }
   if (page === 'new') return show(formView({ biz, mode: { kind: 'new' }, admin: { me, account } }));
   if (page === 'draft') {
     const draft = drafts.get(arg);

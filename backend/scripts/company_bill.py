@@ -13,7 +13,7 @@ to run once you have looked at the preview.
 
 Accepted keys (all optional except name; the rest fall back to the generic defaults):
   name, tagline, address, phones (list, or one comma-separated string), bill_prefix,
-  bill_title, bill_note, payment_modes (list, or comma-separated string)
+  bill_title, bill_note, payment_modes, required_fields (lists, or comma-separated strings)
 """
 
 import json
@@ -29,7 +29,18 @@ os.environ.setdefault("AWS_DEFAULT_REGION", "ap-south-1")
 os.environ.setdefault("TABLE_NAME", "preview-only")
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-KEYS = {"name", "tagline", "address", "phones", "bill_prefix", "bill_title", "bill_note", "payment_modes"}
+KEYS = {
+    "name",
+    "tagline",
+    "address",
+    "phones",
+    "bill_prefix",
+    "bill_title",
+    "bill_note",
+    "payment_modes",
+    "required_fields",
+}
+REQUIRED_CHOICES = ("pin_code", "address", "machine_model", "machine_serial", "purchase_date", "customer_id")
 LIMITS = {"name": 60, "tagline": 80, "address": 200, "bill_title": 40, "bill_note": 200}
 
 
@@ -87,7 +98,16 @@ def validate(details: dict) -> tuple[dict, list[str], list[str]]:
             if len(m) > 20:
                 errors.append(f"Payment mode '{m}' is longer than 20 characters.")
 
+    if "required_fields" in details:
+        required = _listish(details["required_fields"])
+        config["required_fields"] = required
+        bad = [f for f in required if f not in REQUIRED_CHOICES]
+        if bad:
+            errors.append(f"required_fields can only be: {', '.join(REQUIRED_CHOICES)} (got {', '.join(bad)}).")
+
     for key, value in config.items():
+        if key == "required_fields":
+            continue
         for text in value if isinstance(value, list) else [value]:
             if text.encode("latin-1", "replace").decode("latin-1") != text:
                 warnings.append(
@@ -176,7 +196,9 @@ def main(argv: list[str]) -> int:
     print("If this environment already has bills:")
     print("  - A new bill_prefix applies to new bills only. Typing just the digits in admin search (124) looks")
     print("    for the NEW prefix, so older bills must be searched with their full number.")
-    print("  - Removing a payment mode: old bills that used it cannot be edited until the worker picks a current one.")
+    print("  - Removing a payment mode: old bills that used it cannot be edited until an admin picks a current one.")
+    print("  - required_fields applies to new bills and to any field an admin changes; bills saved earlier keep")
+    print("    their blanks until someone edits that field.")
     return 0
 
 

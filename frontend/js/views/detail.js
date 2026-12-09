@@ -7,7 +7,7 @@ export async function loadBill(billNo, { admin = false } = {}) {
   return api(`${admin ? '/admin/bills' : '/bills'}/${encodeURIComponent(billNo)}`);
 }
 
-/** One bill. Associates can edit their own; admins can read any bill and cancel it. */
+/** One bill. Associates can read and share their own; only admins edit or cancel a saved bill. */
 export function detailView({ biz, bill, admin = false }) {
   const base = admin ? '/admin/bills' : '/bills';
   const cancelled = bill.status === 'cancelled';
@@ -79,7 +79,7 @@ export function detailView({ biz, bill, admin = false }) {
     h('button', { class: 'btn outline small', type: 'button', text: 'Download', onclick: act(downloadPdf) }),
     h('button', { class: 'btn outline small', type: 'button', text: 'Print', onclick: act(printPdf) }),
   ];
-  if (!admin) secondRow.push(h('button', { class: 'btn outline small', type: 'button', text: 'Edit', onclick: () => (location.hash = `#/bill/${encodeURIComponent(bill.bill_no)}/edit`) }));
+  if (admin && !cancelled) secondRow.push(h('button', { class: 'btn outline small', type: 'button', text: 'Edit', onclick: () => (location.hash = `#/bill/${encodeURIComponent(bill.bill_no)}/edit`) }));
 
   const subLines = [
     dateTimeLabel(bill.created_at),
@@ -111,7 +111,7 @@ export function detailView({ biz, bill, admin = false }) {
       logBox,
       h('div', { class: 'btn-row' }, secondRow),
       ...adminExtras,
-      !admin && h('p', { class: 'note', text: 'Edits are recorded in the edit log. Resend the PDF after editing.' }),
+      h('p', { class: 'note', text: admin ? 'Edits are recorded in the edit log. Share the PDF again after editing.' : 'A saved bill cannot be changed here. Ask your admin to correct it.' }),
     ),
     !cancelled && h('div', { class: 'footbar' }, h('button', { class: 'btn dark', type: 'button', onclick: act(sharePdf) }, icon('share'), 'Share PDF')),
   );

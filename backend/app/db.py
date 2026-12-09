@@ -235,8 +235,13 @@ def _stringify(field: str, value) -> str:
     return "" if value is None else str(value)
 
 
-def update_bill(user: dict, bill_no: str, patch: BillPatch) -> dict:
-    bill = get_bill_for(user, bill_no)
+def update_bill(editor: dict, bill_no: str, patch: BillPatch) -> dict:
+    """Admins only (checked by the route). The log records the editor; the bill keeps its owner."""
+    bill = get_bill(bill_no)
+    if not bill:
+        raise NotFound(bill_no)
+    if bill["status"] != "active":
+        raise Conflict("a cancelled bill cannot be edited")
     if bill["version"] != patch.version:
         raise Conflict("bill was changed elsewhere; reload and try again")
 
@@ -264,7 +269,7 @@ def update_bill(user: dict, bill_no: str, patch: BillPatch) -> dict:
         ":upd": iso(when),
         ":true": True,
         ":active": "active",
-        ":w": user["sub"],
+        ":w": bill["worker_id"],
     }
     sets = ["#upd = :upd", "#ed = :true", "#ver = :nv"]
     for i, (field, value) in enumerate(new_values.items()):
@@ -306,8 +311,8 @@ def update_bill(user: dict, bill_no: str, patch: BillPatch) -> dict:
                         "field": field,
                         "old": _stringify(field, bill.get(field)),
                         "new": _stringify(field, value),
-                        "by": user["sub"],
-                        "by_name": user.get("display_name", ""),
+                        "by": editor["sub"],
+                        "by_name": editor.get("display_name", ""),
                         "at": iso(when),
                     },
                 }

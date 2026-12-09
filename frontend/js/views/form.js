@@ -7,6 +7,8 @@ import { amountInWords, formatInr, toPaise } from '../money.js';
 import { sharePdf } from '../share.js';
 import { busy, dateTimeLabel, h, icon, toast } from '../ui.js';
 
+// Extra fields a company can insist on (configuration, `required_fields`); label shown in the error message.
+const REQUIRED_LABELS = { pin_code: 'the pin code', address: 'the customer address', machine_model: 'the machine model', machine_serial: 'the serial number', purchase_date: 'the date of purchase', customer_id: 'the customer ID' };
 const FIELDS = ['customer_name', 'phone', 'pin_code', 'address', 'machine_model', 'machine_serial', 'purchase_date', 'customer_id'];
 const ERROR_ID = 'form-error';
 
@@ -18,6 +20,7 @@ export function formView({ biz, mode, admin = null }) {
   const source = mode.kind === 'edit' ? mode.bill : mode.kind === 'draft' ? mode.draft.payload : {};
   const modes = biz?.payment_modes?.length ? biz.payment_modes : ['Cash', 'UPI', 'Cheque'];
   const billTitle = biz?.bill_title || 'Invoice cum Receipt';
+  const required = new Set(biz?.required_fields || []);
   let payment = source.payment_mode || null;
   const error = h('p', { class: 'error', id: ERROR_ID, role: 'alert' });
   let flagged = null;
@@ -43,6 +46,8 @@ export function formView({ biz, mode, admin = null }) {
     el.scrollIntoView({ block: 'center' });
   }
 
+  // Placeholder for a field that may be left empty: say so, unless this company requires it.
+  const opt = (name, hint) => (required.has(name) ? hint : hint ? `${hint}, optional` : 'Optional');
   const inputs = {};
   const text = (name, label, { span2 = false, placeholder = '', type = 'text', inputmode, enterkeyhint = 'next' } = {}) => {
     inputs[name] = h('input', { id: name, type, placeholder, inputmode, enterkeyhint, autocomplete: 'off', value: source[name] || '' });
@@ -141,6 +146,9 @@ export function formView({ biz, mode, admin = null }) {
     if (!(digits.length === 10 || (digits.length === 12 && digits.startsWith('91')) || (digits.length === 11 && digits.startsWith('0')))) {
       return fail('Enter a 10-digit phone number.', inputs.phone);
     }
+    for (const name of FIELDS) {
+      if (required.has(name) && !payload[name]) return fail(`Enter ${REQUIRED_LABELS[name]}.`, inputs[name]);
+    }
     if (!payload.items.length) return fail('Add at least one item.', lines[0].desc);
     if (payload.items.some((i) => !i.description)) {
       const line = lines.find((l) => !l.desc.value.trim() && l.amount.value.trim()) || lines[0];
@@ -174,8 +182,9 @@ export function formView({ biz, mode, admin = null }) {
       const meta = { attended_by_name: payload.attended_by ? attended.options[attended.selectedIndex].text : undefined };
       try {
         if (mode.kind === 'edit') {
-          const bill = await api(`/bills/${encodeURIComponent(mode.bill.bill_no)}`, { method: 'PATCH', body: { ...payload, version: mode.bill.version } });
-          toast(bill.edited ? 'Saved. Send the PDF again so the customer has the new bill.' : 'Nothing changed.');
+          // Only admins edit a saved bill; associates never reach this screen.
+          const bill = await api(`/admin/bills/${encodeURIComponent(mode.bill.bill_no)}`, { method: 'PATCH', body: { ...payload, version: mode.bill.version } });
+          toast(bill.edited ? 'Saved. Share the PDF again so the customer has the corrected bill.' : 'Nothing changed.');
           location.hash = `#/bill/${encodeURIComponent(bill.bill_no)}`;
           return;
         }
@@ -271,12 +280,12 @@ export function formView({ biz, mode, admin = null }) {
         { class: 'grid2' },
         text('customer_name', 'Customer name', { span2: true, placeholder: 'Full name' }),
         text('phone', 'Phone', { placeholder: '10-digit mobile', type: 'tel', inputmode: 'tel' }),
-        text('pin_code', 'Pin code', { placeholder: '6 digits', inputmode: 'numeric' }),
-        text('address', 'Customer address', { span2: true, placeholder: 'House no., street, area' }),
-        text('machine_model', 'Machine model', { placeholder: 'Optional' }),
-        text('machine_serial', 'Serial no.', { placeholder: 'Optional' }),
+        text('pin_code', 'Pin code', { placeholder: required.has('pin_code') ? '6 digits' : '6 digits, optional', inputmode: 'numeric' }),
+        text('address', 'Customer address', { span2: true, placeholder: required.has('address') ? 'House no., street, area' : 'House no., street, area (optional)' }),
+        text('machine_model', 'Machine model', { placeholder: opt('machine_model', 'Model name or number') }),
+        text('machine_serial', 'Serial no.', { placeholder: opt('machine_serial', 'Serial number') }),
         text('purchase_date', 'Date of purchase', { type: 'date' }),
-        text('customer_id', 'Customer ID', { placeholder: 'Optional', enterkeyhint: 'done' }),
+        text('customer_id', 'Customer ID', { placeholder: opt('customer_id', ''), enterkeyhint: 'done' }),
       ),
       h(
         'div',

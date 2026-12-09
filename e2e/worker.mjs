@@ -22,6 +22,7 @@ const jwt = () => `${b64({ alg: 'none' })}.${b64({ sub: 'w1', username: 'asha', 
 let seq = 0;
 const bills = [];
 let failPost = false;
+let requiredFields = [];
 let blockNet = false;
 const log = [];
 const problems = [];
@@ -46,7 +47,7 @@ await page.route('https://api.test/**', async (r) => {
   if (m === 'OPTIONS') return r.fulfill({ status: 204, headers: cors });
   const json = (body, status = 200) => r.fulfill({ status, headers: cors, json: body });
   log.push(`${m} ${url.pathname}`);
-  if (url.pathname === '/config') return json({ business_name: 'Sample Service Co.', payment_modes: ['Cash', 'UPI', 'Cheque'], bill_title: 'Invoice cum Receipt' });
+  if (url.pathname === '/config') return json({ business_name: 'Sample Service Co.', payment_modes: ['Cash', 'UPI', 'Cheque'], bill_title: 'Invoice cum Receipt', required_fields: requiredFields });
   if (url.pathname === '/me') return json({ id: 'w1', name: 'Asha Test', role: 'worker' });
   if (url.pathname === '/calls') return json({ type: 'call', id: 'c1', created_at: new Date().toISOString(), day: new Date().toISOString().slice(0, 10) }, 201);
   if (m === 'POST' && url.pathname === '/bills') {
@@ -115,22 +116,22 @@ await step('save creates the bill and opens detail; customer text is not rendere
   await page.getByText('Test <b>Customer</b>').waitFor();
   if (await page.locator('dd b').count()) throw new Error('markup was injected');
 });
-await step('detail shows total and share/download/print/edit', async () => {
+await step('detail shows total and share/download/print, and no Edit for an associate', async () => {
   await page.getByText('₹2,000').first().waitFor();
-  for (const n of ['Share PDF', 'Download', 'Print', 'Edit']) await page.getByRole('button', { name: n }).waitFor();
+  for (const n of ['Share PDF', 'Download', 'Print']) await page.getByRole('button', { name: n }).waitFor();
+  if (await page.getByRole('button', { name: 'Edit', exact: true }).count()) throw new Error('associate can edit a saved bill');
+  await page.getByText('Ask your admin to correct it.').waitFor();
 });
 await step('download fetches the PDF', async () => {
   const [dl] = await Promise.all([page.waitForEvent('download', { timeout: 4000 }), page.getByRole('button', { name: 'Download' }).click()]);
   if (dl.suggestedFilename() !== 'D-000001.pdf') throw new Error('name ' + dl.suggestedFilename());
 });
-await step('edit sends version and shows Edited on the list', async () => {
-  await page.getByRole('button', { name: 'Edit' }).click();
-  await page.getByRole('heading', { name: 'Edit D-000001' }).waitFor();
-  await page.getByRole('button', { name: 'Cash' }).click();
-  await page.getByRole('button', { name: 'Save changes' }).click();
-  await page.getByRole('heading', { name: 'Bill D-000001' }).waitFor();
+await step('a saved bill cannot be opened for editing by typing the address', async () => {
+  await page.goto(base + '/#/bill/D-000001/edit');
+  await page.getByRole('heading', { name: 'Bill D-000001' }).waitFor({ timeout: 3000 });
+  if (await page.getByRole('button', { name: 'Save changes' }).count()) throw new Error('edit form opened');
   await page.getByRole('button', { name: 'Back' }).click();
-  await page.getByText('Edited', { exact: true }).waitFor({ timeout: 3000 });
+  await page.getByRole('heading', { name: 'My work' }).waitFor();
 });
 await step('offline save keeps a draft on the phone', async () => {
   failPost = true;
@@ -151,6 +152,31 @@ await step('draft syncs when the connection returns, exactly once', async () => 
   await page.getByText('Offline Person').waitFor();
   const posts = log.filter((l) => l === 'POST /bills').length;
   if (bills.length !== 2) throw new Error(`expected 2 bills, have ${bills.length} (posts ${posts})`);
+});
+await step('a company-required field blocks saving until it is filled', async () => {
+  requiredFields = ['machine_serial'];
+  await page.reload();
+  await page.getByRole('heading', { name: 'My work' }).waitFor({ timeout: 4000 });
+  await page.getByRole('button', { name: 'New bill' }).click();
+  await page.getByLabel('Customer name').fill('Required Person');
+  await page.getByLabel('Phone').fill('9333344444');
+  await page.getByLabel('Particulars').first().fill('Switch');
+  await page.getByLabel('Amount').first().fill('100');
+  await page.getByRole('button', { name: 'Cash' }).click();
+  const before = bills.length;
+  await page.getByRole('button', { name: 'Save and share PDF' }).click();
+  await page.getByText('Enter the serial number.').waitFor({ timeout: 2000 });
+  if ((await page.locator('#machine_serial[aria-invalid="true"]').count()) !== 1) throw new Error('serial field not flagged');
+  if (bills.length !== before) throw new Error('saved without the required field');
+  if (await page.getByPlaceholder('Serial number, optional').count()) throw new Error('required field still says optional');
+  await page.getByLabel('Serial no.').fill('SN-0001');
+  await page.getByRole('button', { name: 'Save and share PDF' }).click();
+  await page.getByRole('heading', { name: /^Bill D-/ }).waitFor({ timeout: 4000 });
+  await page.getByRole('button', { name: 'Back' }).click();
+  await page.getByRole('heading', { name: 'My work' }).waitFor();
+  requiredFields = [];
+  await page.reload();
+  await page.getByRole('heading', { name: 'My work' }).waitFor({ timeout: 4000 });
 });
 await step('search finds by name', async () => {
   await page.getByLabel('Search').fill('offline');

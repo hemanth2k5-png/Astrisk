@@ -8,7 +8,7 @@ from . import auth, db
 from .admin import router as admin_router
 from .auth import User
 from .config import business
-from .models import BillCreate, BillPatch
+from .models import BillCreate
 from .pdf import render_bill
 from .views import bill_view, summary
 
@@ -36,7 +36,12 @@ def preflight(path: str):
 def public_config():
     """Unauthenticated: only what the login screen and form need. No customer data."""
     biz = business()
-    return {"business_name": biz["name"], "payment_modes": biz["payment_modes"], "bill_title": biz["bill_title"]}
+    return {
+        "business_name": biz["name"],
+        "payment_modes": biz["payment_modes"],
+        "bill_title": biz["bill_title"],
+        "required_fields": biz["required_fields"],
+    }
 
 
 @app.get("/me")
@@ -105,11 +110,6 @@ def list_bills(
 @app.get("/bills/{bill_no}")
 def get_bill(bill_no: str, user: dict = User):
     return bill_view(db.get_bill_for(user, bill_no))
-
-
-@app.patch("/bills/{bill_no}")
-def edit_bill(bill_no: str, patch: BillPatch, user: dict = User):
-    return bill_view(db.update_bill(user, bill_no, patch))
 
 
 @app.get("/bills/{bill_no}/log")

@@ -1,5 +1,3 @@
-import json
-
 from conftest import add_user
 
 BILL = {
@@ -77,62 +75,17 @@ def test_worker_cannot_see_or_edit_others_bills(table, client, login):
     assert client.get(f"/bills/{no}").status_code == 404
     assert client.get(f"/bills/{no}/pdf").status_code == 404
     assert client.get(f"/bills/{no}/log").status_code == 404
-    assert client.patch(f"/bills/{no}", json={"version": 1, "payment_mode": "UPI"}).status_code == 404
     assert client.get("/bills").json()["items"] == []
 
 
-def test_edit_updates_bill_and_writes_log(table, client, login):
+def test_associates_cannot_edit_a_saved_bill(table, client, login):
+    """Client decision (2026-12-09): once saved, only admins change a bill."""
     setup_users(table)
     login("w1")
     no = client.post("/bills", json=BILL).json()["bill_no"]
-    r = client.patch(
-        f"/bills/{no}",
-        json={"version": 1, "payment_mode": "UPI", "items": [{"description": "Capacitor", "amount": "500"}]},
-    )
-    assert r.status_code == 200
-    body = r.json()
-    assert body["payment_mode"] == "UPI"
-    assert body["total"] == "500.00"
-    assert body["edited"] is True
-    assert body["version"] == 2
-
-    log = client.get(f"/bills/{no}/log").json()["items"]
-    by_field = {e["field"]: e for e in log}
-    assert set(by_field) == {"payment_mode", "items"}
-    assert by_field["payment_mode"]["old"] == "Cash" and by_field["payment_mode"]["new"] == "UPI"
-    assert by_field["payment_mode"]["by_name"] == "Worker One"
-    assert json.loads(by_field["items"]["old"])[0]["amount"] == "450.00"
-
-
-def test_edit_with_no_real_change_logs_nothing(table, client, login):
-    setup_users(table)
-    login("w1")
-    no = client.post("/bills", json=BILL).json()["bill_no"]
-    r = client.patch(f"/bills/{no}", json={"version": 1, "payment_mode": "Cash"})
-    assert r.json()["version"] == 1 and r.json()["edited"] is False
-    assert client.get(f"/bills/{no}/log").json()["items"] == []
-
-
-def test_stale_edit_is_rejected(table, client, login):
-    setup_users(table)
-    login("w1")
-    no = client.post("/bills", json=BILL).json()["bill_no"]
-    assert client.patch(f"/bills/{no}", json={"version": 1, "customer_name": "A"}).status_code == 200
-    assert client.patch(f"/bills/{no}", json={"version": 1, "customer_name": "B"}).status_code == 409
-    assert client.get(f"/bills/{no}").json()["customer_name"] == "A"
-
-
-def test_phone_edit_moves_phone_index(table, client, login):
-    setup_users(table)
-    login("w1")
-    no = client.post("/bills", json=BILL).json()["bill_no"]
-    client.patch(f"/bills/{no}", json={"version": 1, "phone": "9000000000"})
-    from boto3.dynamodb.conditions import Key
-
-    hit = table.query(IndexName="gsi3", KeyConditionExpression=Key("gsi3pk").eq("PHONE#9000000000"))
-    assert [i["bill_no"] for i in hit["Items"]] == [no]
-    miss = table.query(IndexName="gsi3", KeyConditionExpression=Key("gsi3pk").eq("PHONE#9876543210"))
-    assert miss["Items"] == []
+    assert client.patch(f"/bills/{no}", json={"version": 1, "payment_mode": "UPI"}).status_code == 405  # no such route
+    assert client.patch(f"/admin/bills/{no}", json={"version": 1, "payment_mode": "UPI"}).status_code == 403
+    assert client.get(f"/bills/{no}").json()["payment_mode"] == "Cash"
 
 
 def test_cancelled_bill_is_hidden_from_worker(table, client, login):
@@ -147,7 +100,6 @@ def test_cancelled_bill_is_hidden_from_worker(table, client, login):
     )
     assert client.get(f"/bills/{no}").status_code == 404
     assert client.get("/bills").json()["items"] == []
-    assert client.patch(f"/bills/{no}", json={"version": 1, "customer_name": "X"}).status_code == 404
 
 
 def test_history_filters_and_search(table, client, login):

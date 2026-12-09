@@ -17,7 +17,8 @@ This file is the single source of truth for requirements, decisions and architec
 | Phases 0-6 | Done (admin MFA enforcement is built but switched off until go-live): repo and bootstrap, CI/CD, DynamoDB and Cognito, worker API and app, admin screens and API (bills, cancel, summary, export, workers, authenticator set-up) |
 | Phase 7 | Deployed: alert topic and CloudTrail (bootstrap), 9 alarms (`modules/monitoring`), restore-test script and runbook (`docs/runbooks/monitoring-and-restore.md`). Alert email tested 2026-12-06; restore test passed 2026-12-08 (repeat once real bills exist). **Pending:** a rehearsal of a table recovery |
 | Dev deploy | Deployed 2026-12-08 (CloudFront was blocked by AWS account verification until then; see `docs/issues-log.md`). First admin user not created yet |
-| Next | Multi-company support (`docs/plans/multi-company.md`, awaiting owner review), then the `prod` stack and go-live |
+| Multi-company | Backend and frontend merged and deployed to dev 2026-12-09 (company DEMO, fake data). Public /config route and SSM parameter removed. See `docs/plans/multi-company.md` |
+| Next | The `prod` stack (bootstrap multi-env refactor, CI promotion with approval), then go-live |
 
 ---
 
@@ -247,9 +248,9 @@ A5-style portrait page, print-friendly (mostly black on white), matching the pap
 Build the app **generic**; customise it for each company **later, mainly the bill**. So:
 
 - One deployment serves every company. Company-specific wording and options are held in each company's settings record (company ID in the key), not in a separate deployment. See `docs/plans/multi-company.md`.
-- Anything company-specific is **configuration, not code**: business details (already in SSM), bill number prefix, payment modes, bill layout and wording (title, notes such as "Goods once sold...", which fields appear, labels), and later tax fields (GSTIN etc.).
+- Anything company-specific is **configuration, not code**: business details (in the company's settings record), company code (starts bill numbers), payment modes, bill layout and wording (title, notes such as "Goods once sold...", which fields appear, labels), and later tax fields (GSTIN etc.).
 - Do not hard-code the first client's wording, fields or layout in the PDF renderer or the frontend. Today's `pdf.py` and bill form are the generic default template. When a company needs a different bill, add a template/config option rather than forking the code.
-- Customising a bill for a company is done with the project skill `company-bill` (`.claude/skills/company-bill/`, script `backend/scripts/company_bill.py`): it takes the company's details, validates them, writes the SSM configuration and renders a preview PDF. Company details live only under the git-ignored `local/` folder. Do not run it unprompted, and ask before changing code for something the config options cannot express (owner, 2026-12-05).
+- Customising a bill for a company is done with the project skill `company-bill` (`.claude/skills/company-bill/`, script `backend/scripts/company_bill.py`): it takes the company's details, validates them, writes the settings file for `create_company.py` and renders a preview PDF. Company details live only under the git-ignored `local/` folder. Do not run it unprompted, and ask before changing code for something the config options cannot express (owner, 2026-12-05).
 
 ---
 

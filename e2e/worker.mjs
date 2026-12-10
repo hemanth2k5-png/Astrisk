@@ -47,7 +47,10 @@ await page.route('https://api.test/**', async (r) => {
   if (m === 'OPTIONS') return r.fulfill({ status: 204, headers: cors });
   const json = (body, status = 200) => r.fulfill({ status, headers: cors, json: body });
   log.push(`${m} ${url.pathname}`);
-  if (url.pathname === '/config') return json({ business_name: 'Sample Service Co.', payment_modes: ['Cash', 'UPI', 'Cheque'], bill_title: 'Invoice cum Receipt', required_fields: requiredFields });
+  if (url.pathname === '/config') {
+    if (!req.headers()['authorization']) return json({ detail: 'Unauthorized' }, 401); // like the real API: no token, no settings
+    return json({ business_name: 'Sample Service Co.', payment_modes: ['Cash', 'UPI', 'Cheque'], bill_title: 'Invoice cum Receipt', required_fields: requiredFields });
+  }
   if (url.pathname === '/me') return json({ id: 'w1', name: 'Asha Test', role: 'worker' });
   if (url.pathname === '/calls') return json({ type: 'call', id: 'c1', created_at: new Date().toISOString(), day: new Date().toISOString().slice(0, 10) }, 201);
   if (m === 'POST' && url.pathname === '/bills') {
@@ -89,6 +92,10 @@ await step('sign in lands on My work', async () => {
   await page.getByRole('heading', { name: 'My work' }).waitFor({ timeout: 3000 });
   await page.getByText('Asha Test', { exact: true }).waitFor();
   if (await page.getByText('Sample Service Co.', { exact: true }).count()) throw new Error('company name should not show on My work');
+});
+await step('reloading the page keeps the session and lands on My work (not the start-up error)', async () => {
+  await page.reload();
+  await page.getByRole('heading', { name: 'My work' }).waitFor({ timeout: 3000 });
 });
 await step('new bill: live total and words', async () => {
   await page.getByRole('button', { name: 'New bill' }).click();

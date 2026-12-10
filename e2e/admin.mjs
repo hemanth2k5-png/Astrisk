@@ -62,6 +62,7 @@ await page.route('https://api.test/**', async (r) => {
   if (m === 'OPTIONS') return r.fulfill({ status: 204, headers: cors });
   const json = (body, status = 200) => r.fulfill({ status, headers: cors, json: body });
   log.push(`${m} ${p}`);
+  if (p === '/config' && !req.headers()['authorization']) return json({ detail: 'Unauthorized' }, 401);
   if (p === '/config') return json({ business_name: 'Sample Service Co.', payment_modes: ['Cash', 'UPI', 'Cheque'], bill_title: 'Invoice cum Receipt', required_fields: [] });
   if (mode403) return json({ detail: mode403 }, 403);
   if (p === '/me') return json({ id: 'a1', name: 'Owner Admin', role: 'admin', authenticator: mfaOn });

@@ -33,6 +33,7 @@ await ctx.route('https://api.test/**', (r) => {
   const p = new URL(r.request().url()).pathname;
   if (r.request().method() === 'OPTIONS') return r.fulfill({ status: 204, headers: cors });
   const json = (b) => r.fulfill({ headers: cors, json: b });
+  if (p === '/config' && !r.request().headers()['authorization']) return r.fulfill({ status: 401, headers: cors, json: { detail: 'Unauthorized' } });
   if (p === '/config') return json({ business_name: 'Sample Service Co.', payment_modes: ['Cash', 'UPI', 'Cheque'], bill_title: 'Invoice cum Receipt' });
   if (p === '/me') return json({ id: 'w1', name: 'Asha Test', role: 'worker' });
   if (p === '/bills') return json({ items: [] });

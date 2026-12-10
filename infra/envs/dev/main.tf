@@ -47,7 +47,7 @@ module "api" {
   user_pool_arn         = module.auth.user_pool_arn
   user_pool_client_id   = module.auth.web_client_id
   cors_origins          = ["https://${module.frontend.domain_name}"]
-  require_admin_mfa     = true # real data is in this stack: every admin must set up an authenticator app
+  require_admin_mfa     = false # owner decision 2026-12-10: too complicated for the admins. Admin passwords must be strong; switch on later if wanted
 }
 
 module "monitoring" {

@@ -5,13 +5,25 @@
 import { NetworkError } from './errors.js';
 
 const KEY = 'astrisk.session';
+const CONFIG_KEY = 'astrisk.config';
 let cfg;
 
 export class AuthError extends Error {}
 
+/** Site settings (API address, sign-in client). The last good copy is kept on the phone, so a failed
+ *  or odd response (a dropped connection during a reload) does not stop the app from starting. */
 export async function loadConfig() {
-  const res = await fetch('config.json', { cache: 'no-store' });
-  cfg = await res.json();
+  try {
+    const res = await fetch('config.json', { cache: 'no-store' });
+    if (!res.ok) throw new Error(`config.json ${res.status}`);
+    cfg = await res.json();
+    if (!cfg?.api_url || !cfg?.client_id) throw new Error('config.json is incomplete');
+    localStorage.setItem(CONFIG_KEY, JSON.stringify(cfg));
+  } catch (e) {
+    const kept = JSON.parse(localStorage.getItem(CONFIG_KEY) || 'null');
+    if (!kept) throw e;
+    cfg = kept;
+  }
   return cfg;
 }
 export const config = () => cfg;

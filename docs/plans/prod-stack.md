@@ -1,6 +1,6 @@
 # Plan: the `prod` stack (step 4 of docs/plans/multi-company.md)
 
-Status: draft for the owner's review. Nothing here has been applied. Fake data only: no company names.
+Status: **superseded (owner, 2026-12-10).** The owner chose one stack for everything: real companies plus a fake test company `TESTMNC` in the same table, which also tests company isolation. Reasons: a side project, minimum cost, little to look after. Kept as a record; the sections below describe the separate-stack design that was not built. Only step 1 (the bootstrap flags, which stay harmless) was applied. Because real data now lives in the one stack, the go-live checklist still applies there: MFA on the AWS login, admin MFA on, deletion protection on, and deploys that wait for the owner's approval.
 
 ## 1. Goal
 

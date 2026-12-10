@@ -24,13 +24,15 @@ locals {
 module "data" {
   source = "../../modules/data"
 
-  name_prefix = local.name_prefix
+  name_prefix         = local.name_prefix
+  deletion_protection = true # real customer data lives in this table
 }
 
 module "auth" {
   source = "../../modules/auth"
 
-  name_prefix = local.name_prefix
+  name_prefix         = local.name_prefix
+  deletion_protection = true
 }
 
 module "api" {
@@ -45,7 +47,7 @@ module "api" {
   user_pool_arn         = module.auth.user_pool_arn
   user_pool_client_id   = module.auth.web_client_id
   cors_origins          = ["https://${module.frontend.domain_name}"]
-  require_admin_mfa     = false # dev only, while developing. The module default is true: switch this on before the demo is public
+  require_admin_mfa     = true # real data is in this stack: every admin must set up an authenticator app
 }
 
 module "monitoring" {

@@ -75,8 +75,8 @@ const step = async (name, fn) => { try { await fn(); console.log('PASS', name); 
 const text = async (sel) => (await page.locator(sel).first().innerText());
 
 await page.goto(base);
-await step('login shows the app slogan', async () => {
-  await page.getByText('Every call, billed right.').waitFor({ timeout: 3000 });
+await step('login shows the app name', async () => {
+  await page.getByRole('heading', { name: 'Astrisk' }).waitFor({ timeout: 3000 });
 });
 await step('empty credentials are rejected without a request', async () => {
   await page.getByRole('button', { name: 'Sign in' }).click();

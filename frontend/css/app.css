@@ -92,11 +92,10 @@ input::placeholder { color: var(--placeholder); }
 .mode[aria-pressed="true"] { background: var(--rust); border-color: var(--rust); color: var(--on-rust); font-weight: 600; }
 
 /* Login */
-.login { padding: 56px 32px 28px; }
-.brand { display: flex; flex-direction: column; align-items: center; gap: 4px; padding-bottom: 20px; border-bottom: 2px solid var(--ink); }
-.brand h1 { margin: 0; font-size: 40px; font-weight: 700; line-height: 1.1; }
-.brand .slogan { margin: 0; font-size: 14px; color: var(--muted); min-height: 1em; }
-.login h2 { margin: 48px 0 8px; font-size: 26px; font-weight: 600; }
+.login { padding: 72px 32px 28px; }
+.brand { display: flex; justify-content: center; padding-bottom: 8px; }
+.brand h1 { margin: 0; font-size: 56px; font-weight: 700; line-height: 1.1; letter-spacing: -0.5px; color: var(--rust); }
+.login h2 { margin: 40px 0 24px; font-size: 24px; font-weight: 600; }
 .login p { margin: 0 0 24px; color: var(--muted); }
 .login form { display: flex; flex-direction: column; gap: 24px; }
 

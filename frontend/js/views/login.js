@@ -2,16 +2,14 @@ import { AuthError, signIn, submitMfa } from '../auth.js';
 import { NetworkError } from '../errors.js';
 import { busy, h } from '../ui.js';
 
-const SLOGAN = 'Every call, billed right.';
-
 export function loginView({ notice = '', onDone }) {
   const error = h('p', { class: 'error', role: 'alert' });
   const form = h('form', { novalidate: true });
   let mfa = null;
 
   function credentials() {
-    const user = h('input', { id: 'u', type: 'text', autocomplete: 'username', autocapitalize: 'none', spellcheck: 'false', placeholder: 'e.g. acme.ravi', required: true });
-    const pass = h('input', { id: 'p', type: 'password', autocomplete: 'current-password', placeholder: '••••••••', required: true });
+    const user = h('input', { id: 'u', type: 'text', autocomplete: 'username', autocapitalize: 'none', spellcheck: 'false', required: true });
+    const pass = h('input', { id: 'p', type: 'password', autocomplete: 'current-password', required: true });
     const btn = h('button', { class: 'btn primary', type: 'submit', text: 'Sign in' });
     form.replaceChildren(
       h('div', { class: 'field big' }, h('label', { for: 'u', text: 'Username' }), user),
@@ -28,14 +26,17 @@ export function loginView({ notice = '', onDone }) {
         return;
       }
       busy(btn, async () => {
+        btn.textContent = 'Signing in…';
         try {
           const result = await signIn(user.value.trim(), pass.value);
           if (result.mfa) {
             mfa = result;
             codeStep();
-          } else onDone();
+          } else await onDone(); // stay on "Signing in…" until the app has loaded
         } catch (err) {
           error.textContent = err instanceof AuthError || err instanceof NetworkError ? err.message : 'Sign-in failed. Try again.';
+        } finally {
+          btn.textContent = 'Sign in';
         }
       });
     };
@@ -57,7 +58,7 @@ export function loginView({ notice = '', onDone }) {
       busy(btn, async () => {
         try {
           await submitMfa(mfa, code.value);
-          onDone();
+          await onDone();
         } catch (err) {
           error.textContent = err instanceof AuthError || err instanceof NetworkError ? err.message : 'Could not verify. Try again.';
         }
@@ -71,9 +72,8 @@ export function loginView({ notice = '', onDone }) {
   return h(
     'main',
     { class: 'screen login' },
-    h('div', { class: 'brand' }, h('h1', { text: 'Astrisk' }), h('p', { class: 'slogan', text: SLOGAN })),
+    h('div', { class: 'brand' }, h('h1', { text: 'Astrisk' })),
     h('h2', { text: 'Sign in' }),
-    h('p', { text: 'Use the username your admin gave you.' }),
     form,
   );
 }

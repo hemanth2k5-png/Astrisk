@@ -156,7 +156,8 @@ async function boot() {
   syncDrafts();
 }
 
-boot().catch(() => {
+boot().catch((e) => {
+  console.error(e);
   // Self-heal: drop the service worker and its cache, then reload from the network.
   const fix = h('button', { class: 'btn dark', type: 'button', text: 'Fix and reload' });
   fix.onclick = async () => {
@@ -169,6 +170,9 @@ boot().catch(() => {
     location.reload();
   };
   screen.replaceChildren(
-    h('main', { class: 'screen login' }, h('h1', { text: 'Astrisk' }), h('p', { class: 'error', text: 'The app could not start. Check your connection and reload.' }), fix),
+    h('main', { class: 'screen login' }, h('h1', { text: 'Astrisk' }), h('p', { class: 'error', text: 'The app could not start. Check your connection and reload.' }),
+      h('p', { class: 'note', text: `Details: ${String(e?.stack || e).replace(/\s+/g, ' ').slice(0, 300)}` }),
+      fix,
+    ),
   );
 });

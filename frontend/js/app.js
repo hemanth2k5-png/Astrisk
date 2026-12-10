@@ -45,13 +45,15 @@ async function currentUser() {
   const cacheKey = `astrisk.user.${s.sub}`;
   const bizKey = `astrisk.company.${s.sub}`;
   try {
-    user = await api('/me');
-    localStorage.setItem(cacheKey, JSON.stringify(user));
+    const me = await api('/me');
+    localStorage.setItem(cacheKey, JSON.stringify(me));
     // The company's settings come after sign-in (the server knows which company this user is in).
-    if (user.authenticator !== false) {
+    // Both must load before either is kept, so a half-loaded start cannot look finished.
+    if (me.authenticator !== false) {
       biz = await companyConfig();
       localStorage.setItem(bizKey, JSON.stringify(biz));
     }
+    user = me;
   } catch (e) {
     if (!(e instanceof NetworkError)) throw e;
     // offline: use what we saved, so the form and drafts still work

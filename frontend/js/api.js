@@ -55,7 +55,5 @@ export async function api(path, { method = 'GET', body, raw = false } = {}) {
 
 /** The signed-in user's company: payment modes, bill title, required fields. */
 export async function companyConfig() {
-  const res = await send('/config', { method: 'GET' });
-  if (!res.ok) throw new ApiError(res.status, 'config unavailable');
-  return res.json();
+  return api('/config'); // needs the login token; api() adds it and refreshes it when it has run out
 }

@@ -18,7 +18,8 @@ This file is the single source of truth for requirements, decisions and architec
 | Phase 7 | Deployed: alert topic and CloudTrail (bootstrap), 9 alarms (`modules/monitoring`), restore-test script and runbook (`docs/runbooks/monitoring-and-restore.md`). Alert email tested 2026-12-06; restore test passed 2026-12-08 (repeat once real bills exist). **Pending:** a rehearsal of a table recovery |
 | Dev deploy | Deployed 2026-12-08 (CloudFront was blocked by AWS account verification until then; see `docs/issues-log.md`). First admin user not created yet |
 | Multi-company | Backend and frontend merged and deployed to dev 2026-12-09 (company DEMO, fake data). Public /config route and SSM parameter removed. See `docs/plans/multi-company.md` |
-| Next | The `prod` stack (bootstrap multi-env refactor, CI promotion with approval), then go-live |
+| Single stack | Owner decision 2026-12-10: no separate `prod` stack. The one stack (named `dev`) serves the real company and a fake test company `TESTMNC` (admin, two associates, 24 made-up bills; `backend/scripts/seed_test_company.py`). Deploys wait for the owner's approval. See `docs/plans/prod-stack.md` |
+| Next | Go-live checklist: MFA on the AWS login, admin MFA on, deletion protection on, real company created from `local/` |
 
 ---
 
@@ -236,8 +237,8 @@ A5-style portrait page, print-friendly (mostly black on white), matching the pap
 
 - **Dev:** the owner's AWS account. Fake data only. Stays up afterwards as the public portfolio demo (destroy or scale down between sessions to control cost).
 - **Production (owner decision, 2026-12-09, replaces "the client's own AWS account"):** the first client runs in the **owner's own AWS account**, as a **separate stack** from dev (its own Cognito users, table, API, site, alarms), because the owner is the only person who manages the app and does not want a second account to look after. Real customer data goes only into that stack, never into the dev stack. Trade-offs accepted: client data shares an account (and credits and bill) with the demo, so the owner's own login needs MFA and the stack needs its own budget and alarms; moving the client to an account of their own later means a new bootstrap there plus a data export and import, which is doable because everything is Terraform.
-- **One app, many companies (owner decision, 2026-12-09):** every company's bills, associates and admins live in the same stack and the same table, kept apart by a permanent company ID in every key; the server takes the company from the signed-in user's record, never from the request. Stacks are `dev` (fake data only) and `prod` (every real company). The client's name never appears in the repo: company details live only in the git-ignored `local/` folder and, at runtime, in that company's settings record.
-- The same Terraform code deploys every stack. Real customer data never goes into the dev stack.
+- **One app, many companies (owner decision, 2026-12-09):** every company's bills, associates and admins live in the same stack and the same table, kept apart by a permanent company ID in every key; the server takes the company from the signed-in user's record, never from the request. **Superseded 2026-12-10:** there is one stack; it holds every real company and the fake test company `TESTMNC`, kept apart by the company id. The client's name never appears in the repo: company details live only in the git-ignored `local/` folder and, at runtime, in that company's settings record.
+- Owner decision 2026-12-10: one stack serves everything, so real customer data does go into it. Fake data lives in the test company `TESTMNC` (and `DEMO`), never mixed with a real company.
 - **AWS plan:** the production account must be on the **Paid plan** (the Free plan account closes after 6 months or when credits run out). New-customer Free Tier credits still apply on the Paid plan.
 - Some things don't move with the code (e.g. any verified sender identities); handle per account.
 

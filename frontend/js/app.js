@@ -36,7 +36,7 @@ function showLogin(notice = '') {
   user = null;
   biz = null;
   clearToast();
-  show(loginView({ notice, onDone: () => { location.hash = '#/'; route(); } }));
+  show(loginView({ notice, onDone: () => { location.hash = '#/'; return route(); } }));
 }
 
 async function currentUser() {

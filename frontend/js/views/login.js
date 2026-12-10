@@ -26,14 +26,17 @@ export function loginView({ notice = '', onDone }) {
         return;
       }
       busy(btn, async () => {
+        btn.textContent = 'Signing in…';
         try {
           const result = await signIn(user.value.trim(), pass.value);
           if (result.mfa) {
             mfa = result;
             codeStep();
-          } else onDone();
+          } else await onDone(); // stay on "Signing in…" until the app has loaded
         } catch (err) {
           error.textContent = err instanceof AuthError || err instanceof NetworkError ? err.message : 'Sign-in failed. Try again.';
+        } finally {
+          btn.textContent = 'Sign in';
         }
       });
     };
@@ -55,7 +58,7 @@ export function loginView({ notice = '', onDone }) {
       busy(btn, async () => {
         try {
           await submitMfa(mfa, code.value);
-          onDone();
+          await onDone();
         } catch (err) {
           error.textContent = err instanceof AuthError || err instanceof NetworkError ? err.message : 'Could not verify. Try again.';
         }

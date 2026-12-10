@@ -147,7 +147,7 @@ Search bills by bill number, customer phone, date range, worker and payment mode
 
 ### 6.12 Other
 - English only.
-- The app shows no developer credit anywhere (owner, 2026-12-05): the name "Astrisk" and a slogan on the login screen are enough.
+- The app shows no developer credit anywhere (owner, 2026-12-05): the name "Astrisk" on the login screen is enough (the slogan was removed 2026-12-10).
 
 ---
 
@@ -203,7 +203,7 @@ Warm paper look with ruled lines, echoing the bill book workers already use. Mob
 - Accessible: real `<button>`, `<label>` + `<input>`, text contrast at least 4.5:1.
 
 ### Screens designed so far
-1. **Login** — app name with the slogan "Every call, billed right." under it, username, password, Sign in, "Forgot your password? Ask your admin to reset it."
+1. **Login** — large app name (no slogan), username, password (no example text), Sign in, "Forgot your password? Ask your admin to reset it."
 2. **New bill** ("Invoice cum receipt") — "No. assigned on save" + date; customer name, phone, pin code, address, machine model, serial, date of purchase, customer ID; particulars table with "Add item"; auto total and amount in words; payment mode (Cash / UPI / Cheque); **Save and share PDF**; **Mark call done, no bill**.
 3. **My work** (history) — header with worker name, search, filter chips, list grouped by day (name, bill no., payment mode, time, amount, share icon; no-bill calls; "Edited" badge); bottom bar with New bill and No bill.
 4. **Bill detail** — bill summary card, Share PDF, Download, Print, and (admins only) Edit, with a note that edits are logged. Associates see "Ask your admin to correct it".

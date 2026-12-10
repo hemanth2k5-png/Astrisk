@@ -157,5 +157,18 @@ async function boot() {
 }
 
 boot().catch(() => {
-  screen.replaceChildren(h('main', { class: 'screen login' }, h('h1', { text: 'Astrisk' }), h('p', { class: 'error', text: 'The app could not start. Check your connection and reload.' })));
+  // Self-heal: drop the service worker and its cache, then reload from the network.
+  const fix = h('button', { class: 'btn dark', type: 'button', text: 'Fix and reload' });
+  fix.onclick = async () => {
+    try {
+      for (const r of await navigator.serviceWorker.getRegistrations()) await r.unregister();
+      for (const k of await caches.keys()) await caches.delete(k);
+    } catch {
+      /* reload anyway */
+    }
+    location.reload();
+  };
+  screen.replaceChildren(
+    h('main', { class: 'screen login' }, h('h1', { text: 'Astrisk' }), h('p', { class: 'error', text: 'The app could not start. Check your connection and reload.' }), fix),
+  );
 });

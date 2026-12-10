@@ -76,7 +76,7 @@ There are exactly two roles.
 
 ### Admin
 - Two admins at launch: the business owner and the developer. **Same role, separate logins**, so the edit log shows who did what.
-- **MFA required** using a free authenticator app (TOTP). No SMS. **Switched off for now** (owner, 2026-12-05): the enforcement is built and tested but sits behind `require_admin_mfa` (Terraform; the module default is true, the dev environment sets false). Switch it on before the system goes online, in dev as the public demo and in production.
+- **MFA required** using a free authenticator app (TOTP). No SMS. **Switched off for now** (owner, 2026-12-05): the enforcement is built and tested but sits behind `require_admin_mfa` (Terraform; the module default is true, the dev environment sets false). Owner decision 2026-12-10: it stays off at go-live too (too complicated for the admins); switch it on later if wanted.
 - Can see all bills and calls, search everything, view the summary, **edit and cancel bills**, export data, and add, reset or revoke worker accounts, and create bills for themselves or on behalf of an associate (owner, 2026-12-08).
 - Each admin can recover the other's account.
 - There are no managers or other roles.
@@ -236,7 +236,7 @@ A5-style portrait page, print-friendly (mostly black on white), matching the pap
 ## 11. Environments and accounts
 
 - **The one stack (named `dev`):** the owner's AWS account. Holds the real companies and the fake test companies (`TESTMNC`, `DEMO`). Doubles as the public portfolio demo.
-- **Single stack (owner decision, 2026-12-10, replaces the separate `prod` stack of 2026-12-09):** this is a side project with no contract, so one stack serves everything to keep cost and upkeep minimal. Companies are kept apart by the company id in every key, which `TESTMNC` also tests. Before real data goes in: MFA on the owner's AWS login, admin MFA on, deletion protection on, deploys that wait for approval.
+- **Single stack (owner decision, 2026-12-10, replaces the separate `prod` stack of 2026-12-09):** this is a side project with no contract, so one stack serves everything to keep cost and upkeep minimal. Companies are kept apart by the company id in every key, which `TESTMNC` also tests. Before real data goes in: MFA on the owner's AWS login, deletion protection on (done), deploys that wait for approval (done). Admin MFA stays off by owner choice.
 - **One app, many companies (owner decision, 2026-12-09):** every company's bills, associates and admins live in the same stack and the same table, kept apart by a permanent company ID in every key; the server takes the company from the signed-in user's record, never from the request. **Superseded 2026-12-10:** there is one stack; it holds every real company and the fake test company `TESTMNC`, kept apart by the company id. The client's name never appears in the repo: company details live only in the git-ignored `local/` folder and, at runtime, in that company's settings record.
 - Owner decision 2026-12-10: one stack serves everything, so real customer data does go into it. Fake data lives in the test company `TESTMNC` (and `DEMO`), never mixed with a real company.
 - **AWS plan:** the production account must be on the **Paid plan** (the Free plan account closes after 6 months or when credits run out). New-customer Free Tier credits still apply on the Paid plan.

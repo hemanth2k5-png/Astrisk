@@ -165,3 +165,21 @@ def test_payment_modes_and_bill_text_come_from_config(table, client, login):
     assert client.post("/bills", json={**BILL, "payment_mode": "UPI"}).status_code == 422
     no = client.post("/bills", json={**BILL, "payment_mode": "Card"}).json()["bill_no"]
     assert client.get(f"/bills/{no}/pdf").status_code == 200
+
+
+def test_no_bill_call_keeps_product_and_location(table, client, login):
+    setup_users(table)
+    login("w1")
+    r = client.post("/calls", json={"product": "  Washing machine ", "location": "Adyar"})
+    assert r.status_code == 201 and (r.json()["product"], r.json()["location"]) == ("Washing machine", "Adyar")
+    assert client.post("/calls").status_code == 201  # an older phone posts no body: still fine
+    items = client.get("/bills?kind=call").json()["items"]
+    assert [(i["product"], i["location"]) for i in items] == [("", ""), ("Washing machine", "Adyar")]
+    assert client.post("/calls", json={"product": "x" * 101}).status_code == 422
+
+
+def test_config_carries_the_support_contact(table, client, login):
+    setup_users(table)
+    login("w1")
+    cfg = client.get("/config").json()
+    assert cfg["support_phone"] == "" and cfg["support_email"] == ""

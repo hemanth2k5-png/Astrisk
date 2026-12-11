@@ -47,6 +47,7 @@ await page.route('https://cognito-idp.ap-south-1.amazonaws.com/', async (r) => {
   }
   r.fulfill({ contentType: 'application/x-amz-json-1.1', json: { AuthenticationResult: { AccessToken: jwt(), RefreshToken: 'rt' } } });
 });
+const callBodies = [];
 const cors = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*', 'access-control-allow-methods': '*' };
 await page.route('https://api.test/**', async (r) => {
   if (blockNet) return r.abort('internetdisconnected');
@@ -56,10 +57,13 @@ await page.route('https://api.test/**', async (r) => {
   log.push(`${m} ${url.pathname}`);
   if (url.pathname === '/config') {
     if (!req.headers()['authorization']) return json({ detail: 'Unauthorized' }, 401); // like the real API: no token, no settings
-    return json({ business_name: 'Sample Service Co.', payment_modes: ['Cash', 'UPI', 'Cheque'], bill_title: 'Invoice cum Receipt', required_fields: requiredFields });
+    return json({ business_name: 'Sample Service Co.', payment_modes: ['Cash', 'UPI', 'Cheque'], bill_title: 'Invoice cum Receipt', required_fields: requiredFields, support_phone: '+91 90000 00000', support_email: 'help@example.com' });
   }
   if (url.pathname === '/me') return json({ id: 'w1', name: 'Asha Test', role: 'worker' });
-  if (url.pathname === '/calls') return json({ type: 'call', id: 'c1', created_at: new Date().toISOString(), day: new Date().toISOString().slice(0, 10) }, 201);
+  if (url.pathname === '/calls') {
+    callBodies.push(req.postDataJSON());
+    return json({ type: 'call', id: 'c1', created_at: new Date().toISOString(), day: new Date().toISOString().slice(0, 10), product: 'Washing machine', location: 'Adyar' }, 201);
+  }
   if (m === 'POST' && url.pathname === '/bills') {
     if (failPost) return r.abort('internetdisconnected');
     const body = JSON.parse(req.postData());
@@ -128,6 +132,24 @@ await step('change password: wrong current password and weak new password are ex
   await page.getByText('Password changed.').waitFor({ timeout: 3000 });
   if (await page.getByLabel('Current password').isVisible()) throw new Error('form still open');
   await page.getByRole('button', { name: 'Account' }).click(); // close the account panel again
+});
+await step('Account shows the support contact as tap-to-call and tap-to-email links', async () => {
+  await page.getByRole('button', { name: 'Account' }).click();
+  await page.getByRole('link', { name: '+91 90000 00000' }).waitFor({ timeout: 2000 });
+  await page.getByRole('link', { name: 'help@example.com' }).waitFor({ timeout: 2000 });
+  await page.getByRole('button', { name: 'Account' }).click();
+});
+await step('No bill asks for product and location, then records the call', async () => {
+  await page.locator('.footbar').getByRole('button', { name: 'No bill', exact: true }).click(); // the bottom-bar button, not the filter chip
+  await page.getByRole('heading', { name: 'Call done, no bill' }).waitFor({ timeout: 3000 });
+  await page.getByRole('button', { name: 'Save call, no bill' }).click();
+  await page.getByText('Enter the product and the location.').waitFor({ timeout: 2000 });
+  if (callBodies.length) throw new Error('sent without details');
+  await page.getByLabel('Product').fill('Washing machine');
+  await page.getByLabel('Location').fill('Adyar');
+  await page.getByRole('button', { name: 'Save call, no bill' }).click();
+  await page.getByRole('heading', { name: 'My work' }).waitFor({ timeout: 3000 });
+  if (callBodies[0]?.product !== 'Washing machine' || callBodies[0]?.location !== 'Adyar') throw new Error(JSON.stringify(callBodies));
 });
 await step('new bill: live total and words', async () => {
   await page.getByRole('button', { name: 'New bill' }).click();

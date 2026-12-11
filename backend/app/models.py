@@ -79,6 +79,18 @@ class BillFields(BaseModel):
         return v
 
 
+class CallCreate(BaseModel):
+    """A call that ended without a bill: just enough to see where the associate went and for what."""
+
+    product: str = Field(default="", max_length=100)
+    location: str = Field(default="", max_length=100)
+
+    @field_validator("product", "location")
+    @classmethod
+    def trim(cls, v: str) -> str:
+        return v.strip()
+
+
 class BillCreate(BillFields):
     # Generated on the phone per draft; makes retries after a dropped
     # connection safe (same client_id returns the same bill).

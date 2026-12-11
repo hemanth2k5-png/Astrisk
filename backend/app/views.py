@@ -10,7 +10,14 @@ def bill_view(bill: dict) -> dict:
 
 def summary(item: dict) -> dict:
     if item["type"] == "call":
-        return {"type": "call", "id": item["id"], "created_at": item["created_at"], "day": item["day"]}
+        return {
+            "type": "call",
+            "id": item["id"],
+            "created_at": item["created_at"],
+            "day": item["day"],
+            "product": item.get("product", ""),  # calls saved before these fields existed have none
+            "location": item.get("location", ""),
+        }
     return {
         "type": "bill",
         "bill_no": item["bill_no"],

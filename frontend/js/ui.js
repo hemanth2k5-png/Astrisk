@@ -72,7 +72,7 @@ export function toast(message, ms = 4500) {
  * Account button for every signed-in screen: the visible word "Account" and a chevron.
  * The panel names the signed-in person and holds Sign out.
  */
-export function accountMenu({ name, onSignOut, panelId }) {
+export function accountMenu({ name, onSignOut, panelId, support = null }) {
   const form = changePasswordForm(panelId, () => (form.hidden = true));
   const change = h('button', { class: 'btn outline small auto', type: 'button', text: 'Change password' });
   change.onclick = () => {
@@ -85,6 +85,7 @@ export function accountMenu({ name, onSignOut, panelId }) {
     h('span', { class: 'note', text: `Signed in as ${name}` }),
     h('div', { class: 'account-actions' }, change, h('button', { class: 'btn outline small auto', type: 'button', text: 'Sign out', onclick: onSignOut })),
     form,
+    support && supportLine(support),
   );
   const button = h('button', { class: 'account-btn', type: 'button', 'aria-controls': panelId, 'aria-expanded': 'false' }, h('span', { text: 'Account' }), icon('chevron'));
   button.onclick = () => {
@@ -92,6 +93,15 @@ export function accountMenu({ name, onSignOut, panelId }) {
     button.setAttribute('aria-expanded', String(!panel.hidden));
   };
   return { button, panel };
+}
+
+/** "Need help?" with tap-to-call and tap-to-email links, from the company's settings (never from the repo). */
+function supportLine({ phone, email }) {
+  const parts = [];
+  if (phone) parts.push(h('a', { href: `tel:${phone.replace(/[^\d+]/g, '')}`, text: phone }));
+  if (phone && email) parts.push(' or ');
+  if (email) parts.push(h('a', { href: `mailto:${email}`, text: email }));
+  return h('p', { class: 'note support', 'aria-label': 'Support' }, 'Need help? Contact ', ...parts);
 }
 
 function changePasswordForm(id, close) {

@@ -71,7 +71,7 @@ There are exactly two roles.
 - Can **create and view only their own bills**, and mark calls as done with no bill. **They cannot edit a bill once it is saved** (client, 2026-12-09): a mistake is corrected by an admin.
 - Sees their own work history (section 6.6).
 - Does **not** see the admin summary or other workers' bills.
-- Password reset is done by an admin (no self-service reset, so no email or SMS is needed).
+- Password reset is done by an admin (no self-service reset, so no email or SMS is needed). Anyone signed in can change their own password from the Account menu (current password plus a new one; added 2026-12-11).
 - Access can be **revoked at any time**, and revocation must take effect **within minutes, even on a phone that is already logged in** (short-lived tokens plus a check that the account is still active on every API request).
 
 ### Admin

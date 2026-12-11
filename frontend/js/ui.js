@@ -1,6 +1,9 @@
 // Tiny DOM helpers. Everything is built with createElement/textContent, never
 // innerHTML, so customer-supplied text can't inject markup.
 
+import { AuthError, changePassword } from './auth.js';
+import { NetworkError } from './errors.js';
+
 export function h(tag, attrs = {}, ...children) {
   const el = document.createElement(tag);
   for (const [key, value] of Object.entries(attrs || {})) {
@@ -70,11 +73,18 @@ export function toast(message, ms = 4500) {
  * The panel names the signed-in person and holds Sign out.
  */
 export function accountMenu({ name, onSignOut, panelId }) {
+  const form = changePasswordForm(panelId, () => (form.hidden = true));
+  const change = h('button', { class: 'btn outline small auto', type: 'button', text: 'Change password' });
+  change.onclick = () => {
+    form.hidden = !form.hidden;
+    if (!form.hidden) form.querySelector('input')?.focus();
+  };
   const panel = h(
     'div',
     { class: 'account-panel', id: panelId, hidden: true },
     h('span', { class: 'note', text: `Signed in as ${name}` }),
-    h('button', { class: 'btn outline small auto', type: 'button', text: 'Sign out', onclick: onSignOut }),
+    h('div', { class: 'account-actions' }, change, h('button', { class: 'btn outline small auto', type: 'button', text: 'Sign out', onclick: onSignOut })),
+    form,
   );
   const button = h('button', { class: 'account-btn', type: 'button', 'aria-controls': panelId, 'aria-expanded': 'false' }, h('span', { text: 'Account' }), icon('chevron'));
   button.onclick = () => {
@@ -82,6 +92,34 @@ export function accountMenu({ name, onSignOut, panelId }) {
     button.setAttribute('aria-expanded', String(!panel.hidden));
   };
   return { button, panel };
+}
+
+function changePasswordForm(id, close) {
+  const oldPw = passwordField(`${id}-old`, 'Current password', '', { autocomplete: 'current-password' });
+  const newPw = passwordField(`${id}-new`, 'New password', 'At least 10 characters with upper and lower case and a number.');
+  const error = h('p', { class: 'error', role: 'alert' });
+  const save = h('button', { class: 'btn primary small auto', type: 'submit', text: 'Save new password' });
+  const form = h('form', { class: 'account-form', hidden: true, novalidate: true }, oldPw.el, newPw.el, error, save);
+  form.onsubmit = (e) => {
+    e.preventDefault();
+    error.textContent = '';
+    if (!oldPw.input.value || !newPw.input.value) {
+      error.textContent = 'Enter your current and your new password.';
+      return;
+    }
+    busy(save, async () => {
+      try {
+        await changePassword(oldPw.input.value, newPw.input.value);
+        oldPw.input.value = '';
+        newPw.input.value = '';
+        close();
+        toast('Password changed.');
+      } catch (err) {
+        error.textContent = err instanceof AuthError || err instanceof NetworkError ? err.message : 'Could not change the password. Try again.';
+      }
+    });
+  };
+  return form;
 }
 
 export function clearToast() {

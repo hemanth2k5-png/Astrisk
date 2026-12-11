@@ -50,6 +50,7 @@ async function idp(target, body) {
       ExpiredCodeException: 'That code has expired. Try the next one.',
       TooManyRequestsException: 'Too many attempts. Wait a minute and try again.',
       LimitExceededException: 'Too many attempts. Wait a minute and try again.',
+      InvalidPasswordException: 'The new password needs at least 10 characters, with upper and lower case letters and a number.',
     }[code];
     throw Object.assign(new AuthError(message || 'Sign-in failed. Try again.'), { code });
   }
@@ -95,6 +96,18 @@ export async function signIn(username, password) {
   }
   if (data.ChallengeName === 'SOFTWARE_TOKEN_MFA') return { mfa: true, challenge: data.Session, username };
   throw new AuthError('This account needs to be set up by an admin before it can sign in.');
+}
+
+/** Change the signed-in person's own password. Cognito checks the current one and the new one's rules. */
+export async function changePassword(previous, proposed) {
+  const token = await accessToken();
+  try {
+    await idp('ChangePassword', { PreviousPassword: previous, ProposedPassword: proposed, AccessToken: token });
+  } catch (e) {
+    if (e instanceof AuthError && e.code === 'NotAuthorizedException') throw new AuthError('Your current password is not right.');
+    if (e instanceof AuthError && e.code === 'InvalidParameterException') throw new AuthError('The new password needs at least 10 characters, with upper and lower case letters and a number.');
+    throw e;
+  }
 }
 
 /** Step 2 for admins. */

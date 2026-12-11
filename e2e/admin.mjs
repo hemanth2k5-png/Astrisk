@@ -209,6 +209,7 @@ await step('admin bills for an associate: Attended by is sent, Entered by is sho
   await page.getByRole('heading', { name: 'All bills' }).waitFor();
   await page.getByRole('button', { name: 'New bill' }).click();
   await page.locator('#attended option', { hasText: 'Ravi K' }).waitFor({ state: 'attached', timeout: 3000 });
+  await page.getByRole('button', { name: 'Mark call done, no bill' }).waitFor({ timeout: 2000 }); // admins attend calls too
   await page.locator('#attended').selectOption({ label: 'Ravi K' });
   await page.getByLabel('Customer name').fill('Admin Entry');
   await page.getByLabel('Phone').fill('9988776655');

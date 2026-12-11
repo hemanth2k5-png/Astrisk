@@ -1,6 +1,6 @@
 import { AuthError, signIn, submitMfa } from '../auth.js';
 import { NetworkError } from '../errors.js';
-import { busy, h } from '../ui.js';
+import { busy, h, passwordField } from '../ui.js';
 
 export function loginView({ notice = '', onDone }) {
   const error = h('p', { class: 'error', role: 'alert' });
@@ -9,11 +9,12 @@ export function loginView({ notice = '', onDone }) {
 
   function credentials() {
     const user = h('input', { id: 'u', type: 'text', autocomplete: 'username', autocapitalize: 'none', spellcheck: 'false', required: true });
-    const pass = h('input', { id: 'p', type: 'password', autocomplete: 'current-password', required: true });
+    const password = passwordField('p', 'Password', '', { autocomplete: 'current-password', big: true });
+    const pass = password.input;
     const btn = h('button', { class: 'btn primary', type: 'submit', text: 'Sign in' });
     form.replaceChildren(
       h('div', { class: 'field big' }, h('label', { for: 'u', text: 'Username' }), user),
-      h('div', { class: 'field big' }, h('label', { for: 'p', text: 'Password' }), pass),
+      password.el,
       error,
       btn,
       h('p', { class: 'note', text: 'Forgot your password? Ask your admin to reset it.' }),

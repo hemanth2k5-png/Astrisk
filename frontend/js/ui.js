@@ -90,6 +90,20 @@ export function clearToast() {
   if (el) el.textContent = '';
 }
 
+/** A password box with a Show/Hide button. `autocomplete` is 'current-password' to sign in, 'new-password' to set one. */
+export function passwordField(id, label, hint, { autocomplete = 'new-password', big = false } = {}) {
+  const hintId = `${id}-hint`;
+  const input = h('input', { id, type: 'password', autocomplete, spellcheck: 'false', 'aria-describedby': hint ? hintId : null });
+  const toggle = h('button', { class: 'chip', type: 'button', text: 'Show', 'aria-controls': id, 'aria-expanded': 'false' });
+  toggle.onclick = () => {
+    const showing = input.type === 'text';
+    input.type = showing ? 'password' : 'text';
+    toggle.textContent = showing ? 'Show' : 'Hide';
+    toggle.setAttribute('aria-expanded', String(!showing));
+  };
+  return { input, el: h('div', { class: big ? 'field big' : 'field' }, h('label', { for: id, text: label }), h('div', { class: 'row' }, input, toggle), hint && h('span', { class: 'sub', id: hintId, text: hint })) };
+}
+
 /** Run an async action while a button is disabled, so a double tap can't submit twice. */
 export async function busy(button, action) {
   button.disabled = true;

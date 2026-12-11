@@ -81,6 +81,14 @@ await page.goto(base);
 await step('login shows the app name', async () => {
   await page.getByRole('heading', { name: 'Astrisk' }).waitFor({ timeout: 3000 });
 });
+await step('the Show button reveals the password and Hide covers it again', async () => {
+  await page.getByLabel('Password').fill('abc');
+  await page.getByRole('button', { name: 'Show' }).click();
+  if ((await page.locator('#p').getAttribute('type')) !== 'text') throw new Error('not shown');
+  await page.getByRole('button', { name: 'Hide' }).click();
+  if ((await page.locator('#p').getAttribute('type')) !== 'password') throw new Error('not hidden');
+  await page.getByLabel('Password').fill('');
+});
 await step('empty credentials are rejected without a request', async () => {
   await page.getByRole('button', { name: 'Sign in' }).click();
   await page.getByText('Enter your username and password.').waitFor({ timeout: 2000 });

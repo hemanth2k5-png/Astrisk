@@ -223,7 +223,7 @@ Bottom tab bar: Bills, Summary, Workers, Export. **Admins can create bills** (ow
 
 A5-style portrait page, print-friendly (mostly black on white), matching the paper bill:
 
-- Header: business name, short description, address, phone numbers — **all from configuration**.
+- Header: business name, short description, address, phone numbers — **all from configuration**. A company may also have a **logo** (settings field `logo`, a small PNG made by `company_bill.py` from the client's image via `logo_file`): when set it replaces the text name and tagline in the header. Logos are client artwork: they live only under `local/` and in that company's settings record, never in the repo or tests.
 - Bill number (prefix from config), title "Invoice cum Receipt", date.
 - Customer name, phone, address (with pin code), machine model, machine serial, customer ID, date of purchase (blank shown as "—").
 - Particulars table: #, description, amount; total amount in figures and in words ("Rupees two thousand only").

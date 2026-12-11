@@ -13,7 +13,9 @@ to run once you have looked at the preview.
 
 Accepted keys (all optional except name; the rest fall back to the generic defaults):
   name, code, tagline, address, phones (list, or one comma-separated string),
-  bill_title, bill_note, payment_modes, required_fields (lists, or comma-separated strings)
+  bill_title, bill_note, payment_modes, required_fields (lists, or comma-separated strings),
+  logo_file (an image file next to details.json: the bill header shows it instead of the text name;
+  blank margins are trimmed and it is shrunk before it is stored)
   code is the company's permanent short code (1-6 capital letters or digits). It starts every bill
   number (ACME-000124) and every username (acme.ravi), and cannot be changed once the company exists.
 """
@@ -41,9 +43,41 @@ KEYS = {
     "bill_note",
     "payment_modes",
     "required_fields",
+    "logo_file",  # path to an image next to details.json; becomes "logo" in business.json
+    "logo",  # the processed logo (base64 PNG), as written to business.json
 }
 REQUIRED_CHOICES = ("pin_code", "address", "machine_model", "machine_serial", "purchase_date", "customer_id")
 LIMITS = {"name": 60, "tagline": 80, "address": 200, "bill_title": 40, "bill_note": 200}
+LOGO_MAX_BYTES = 150_000  # the whole settings record must stay far below DynamoDB's 400 KB item limit
+LOGO_WIDTH = 600  # pixels: sharp enough for a 56 mm print
+
+
+def prepare_logo(path: Path) -> str:
+    """Read an image, trim its blank margins, shrink it, and return a base64 PNG for the settings record."""
+    import base64
+    import io
+
+    from PIL import Image, ImageChops
+
+    img = Image.open(path).convert("RGB")
+    # Trim the near-white border (many logos come on a big pale canvas).
+    background = Image.new("RGB", img.size, (255, 255, 255))
+    diff = ImageChops.difference(img, background).convert("L").point(lambda v: 255 if v > 60 else 0)
+    box = diff.getbbox()
+    if box:
+        pad = 12
+        left, top, right, bottom = box
+        img = img.crop(
+            (max(left - pad, 0), max(top - pad, 0), min(right + pad, img.width), min(bottom + pad, img.height))
+        )
+    if img.width > LOGO_WIDTH:
+        img = img.resize((LOGO_WIDTH, round(img.height * LOGO_WIDTH / img.width)), Image.LANCZOS)
+    # Pale background shading would make the PNG huge: snap near-white to white, then use a small palette.
+    img = img.point(lambda v: 255 if v > 232 else v)
+    img = img.quantize(colors=48, dither=Image.Dither.NONE)
+    out = io.BytesIO()
+    img.save(out, "PNG", optimize=True)
+    return base64.b64encode(out.getvalue()).decode("ascii")
 
 
 def _listish(value) -> list[str]:
@@ -85,6 +119,14 @@ def validate(details: dict) -> tuple[dict, list[str], list[str]]:
         if not re.fullmatch(r"[A-Z0-9]{1,6}", code):
             errors.append("code must be 1-6 capital letters or digits, e.g. 'ACME'. It cannot be changed later.")
 
+    if "logo" in details:
+        logo = str(details["logo"])
+        config["logo"] = logo
+        if len(logo) > LOGO_MAX_BYTES * 4 // 3:
+            errors.append("The logo is too big once prepared; use a simpler or smaller image.")
+        elif logo and not logo.startswith("iVBORw0KGgo"):  # base64 of the PNG signature
+            errors.append("logo must be the prepared PNG made by this script (use logo_file instead).")
+
     if "payment_modes" in details:
         modes = _listish(details["payment_modes"])
         config["payment_modes"] = modes
@@ -104,7 +146,7 @@ def validate(details: dict) -> tuple[dict, list[str], list[str]]:
             errors.append(f"required_fields can only be: {', '.join(REQUIRED_CHOICES)} (got {', '.join(bad)}).")
 
     for key, value in config.items():
-        if key == "required_fields":
+        if key in ("required_fields", "logo"):
             continue
         for text in value if isinstance(value, list) else [value]:
             if text.encode("latin-1", "replace").decode("latin-1") != text:
@@ -157,6 +199,14 @@ def main(argv: list[str]) -> int:
     except (OSError, ValueError) as e:
         print(f"Cannot read {source}: {e}")
         return 2
+
+    logo_file = details.pop("logo_file", None)
+    if logo_file:
+        try:
+            details["logo"] = prepare_logo(source.parent / logo_file)
+        except (OSError, ValueError) as e:
+            print(f"error:   cannot read the logo {logo_file}: {e}")
+            return 1
 
     config, errors, warnings = validate(details)
     for w in warnings:

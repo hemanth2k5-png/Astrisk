@@ -5,6 +5,9 @@ names. Built-in PDF fonts only (no font files to ship), so text is limited to
 Latin-1; anything else is replaced with '?' instead of failing the request.
 """
 
+import base64
+import binascii
+import io
 from datetime import UTC, datetime
 
 from fpdf import FPDF
@@ -22,6 +25,20 @@ def _fmt_date(iso_utc: str) -> str:
     return dt.astimezone(IST).strftime("%d-%m-%Y")
 
 
+def _logo(encoded):
+    """The company logo as a PIL image, or None (no logo, or one that cannot be read: the bill still prints)."""
+    if not encoded:
+        return None
+    try:
+        from PIL import Image
+
+        img = Image.open(io.BytesIO(base64.b64decode(encoded)))
+        img.load()
+        return img
+    except (binascii.Error, ValueError, OSError):
+        return None
+
+
 def render_bill(bill: dict, biz: dict) -> bytes:
     """biz is the company's settings (db.company_settings)."""
     pdf = FPDF(orientation="P", unit="mm", format="A5")
@@ -30,12 +47,19 @@ def render_bill(bill: dict, biz: dict) -> bytes:
     pdf.add_page()
     width = pdf.w - 20
 
-    # Header (all from configuration)
-    pdf.set_font("Helvetica", "B", 15)
-    pdf.cell(width, 7, _t(biz["name"]), align="C", new_x="LMARGIN", new_y="NEXT")
+    # Header (all from configuration). A logo that already carries the name replaces the text name.
+    logo = _logo(biz.get("logo"))
+    if logo:
+        img_w = min(width * 0.6, 56)
+        pdf.image(logo, x=10 + (width - img_w) / 2, y=pdf.get_y(), w=img_w)
+        pdf.ln(img_w * logo.height / logo.width + 1)
+    else:
+        pdf.set_font("Helvetica", "B", 15)
+        pdf.cell(width, 7, _t(biz["name"]), align="C", new_x="LMARGIN", new_y="NEXT")
+        pdf.set_font("Helvetica", "", 8)
+        if biz.get("tagline"):
+            pdf.cell(width, 4, _t(biz["tagline"]), align="C", new_x="LMARGIN", new_y="NEXT")
     pdf.set_font("Helvetica", "", 8)
-    if biz.get("tagline"):
-        pdf.cell(width, 4, _t(biz["tagline"]), align="C", new_x="LMARGIN", new_y="NEXT")
     if biz.get("address"):
         pdf.multi_cell(width, 4, _t(biz["address"]), align="C", new_x="LMARGIN", new_y="NEXT")
     if biz.get("phones"):

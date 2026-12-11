@@ -1,21 +1,8 @@
 import { ApiError, NetworkError, api } from '../../api.js';
-import { busy, h, icon, toast } from '../../ui.js';
+import { busy, h, icon, passwordField, toast } from '../../ui.js';
 import { adminShell } from './shell.js';
 
 const problem = (e) => (e instanceof ApiError ? e.message : e instanceof NetworkError ? 'No signal. Try again when you are online.' : null);
-
-function passwordField(id, label, hint) {
-  const hintId = `${id}-hint`;
-  const input = h('input', { id, type: 'password', autocomplete: 'new-password', spellcheck: 'false', 'aria-describedby': hint ? hintId : null });
-  const toggle = h('button', { class: 'chip', type: 'button', text: 'Show', 'aria-controls': id, 'aria-expanded': 'false' });
-  toggle.onclick = () => {
-    const showing = input.type === 'text';
-    input.type = showing ? 'password' : 'text';
-    toggle.textContent = showing ? 'Show' : 'Hide';
-    toggle.setAttribute('aria-expanded', String(!showing));
-  };
-  return { input, el: h('div', { class: 'field' }, h('label', { for: id, text: label }), h('div', { class: 'row' }, input, toggle), hint && h('span', { class: 'sub', id: hintId, text: hint })) };
-}
 
 export function workersView({ me, account }) {
   const list = h('div', { class: 'scroll flush' });

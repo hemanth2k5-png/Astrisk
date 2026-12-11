@@ -17,6 +17,9 @@ DEFAULT_COMPANY_SETTINGS = {
     "payment_modes": ["Cash", "UPI", "Cheque"],
     # Extra bill fields a company insists on (names, phone, one item and payment mode are always required).
     "required_fields": [],
+    # The company logo for the bill header: a small PNG, base64 (made by scripts/company_bill.py from an
+    # image file). Empty means the bill header is text. Never sent to the app screens.
+    "logo": "",
 }
 
 OPTIONAL_BILL_FIELDS = ("pin_code", "address", "machine_model", "machine_serial", "purchase_date", "customer_id")

@@ -173,7 +173,6 @@ boot().catch((e) => {
   };
   screen.replaceChildren(
     h('main', { class: 'screen login' }, h('h1', { text: 'Astrisk' }), h('p', { class: 'error', text: 'The app could not start. Check your connection and reload.' }),
-      h('p', { class: 'note', text: `Details: ${String(e?.stack || e).replace(/\s+/g, ' ').slice(0, 300)}` }),
       fix,
     ),
   );

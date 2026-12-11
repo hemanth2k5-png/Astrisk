@@ -97,3 +97,42 @@ def test_required_fields_accepts_known_fields_as_list_or_string():
 def test_required_fields_rejects_unknown_names():
     _, errors, _ = company_bill.validate({"name": "Acme", "required_fields": ["pin_code", "colour"]})
     assert any("colour" in e for e in errors)
+
+
+def _fake_logo(path):
+    """A pale canvas with a dark shape in the middle: stands in for a real logo (no client artwork in tests)."""
+    from PIL import Image, ImageDraw
+
+    img = Image.new("RGB", (1200, 700), (244, 246, 250))
+    ImageDraw.Draw(img).ellipse((450, 200, 750, 500), outline=(20, 50, 100), width=14)
+    img.save(path, "JPEG")
+
+
+def test_logo_file_is_trimmed_shrunk_and_drawn_on_the_bill(tmp_path, monkeypatch):
+    monkeypatch.setattr(company_bill, "_tracked_path", lambda path: False)
+    _fake_logo(tmp_path / "logo.jpg")
+    details = tmp_path / "details.json"
+    details.write_text(json.dumps({**GOOD, "logo_file": "logo.jpg"}), encoding="utf-8")
+    assert company_bill.main(["company_bill.py", str(details)]) == 0
+    config = json.loads((tmp_path / "business.json").read_text(encoding="utf-8"))
+    assert "logo_file" not in config and config["logo"].startswith("iVBORw0KGgo")
+    assert len(config["logo"]) < 100_000
+    # The stored config is accepted again by create_company's validation, and the bill uses the logo.
+    _, errors, _ = company_bill.validate(config)
+    assert errors == []
+    with_logo = (tmp_path / "preview.pdf").read_bytes()
+    assert with_logo.startswith(b"%PDF") and b"/Subtype /Image" in with_logo
+
+
+def test_a_broken_logo_never_stops_a_bill_printing():
+    from app import config as app_config
+    from app import pdf
+
+    biz = {**app_config.DEFAULT_COMPANY_SETTINGS, "logo": "bm90IGFuIGltYWdl"}  # base64 of 'not an image'
+    out = pdf.render_bill(company_bill.sample_bill("ACME", ["Cash"]), biz)
+    assert out.startswith(b"%PDF") and b"/Subtype /Image" not in out
+
+
+def test_logo_must_be_the_prepared_png():
+    _, errors, _ = company_bill.validate({**GOOD, "logo": "bm90IGFuIGltYWdl"})
+    assert any("logo" in e for e in errors)

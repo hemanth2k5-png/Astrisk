@@ -38,6 +38,13 @@ await page.route('https://cognito-idp.ap-south-1.amazonaws.com/', async (r) => {
   if (blockNet) return r.abort('internetdisconnected');
   const target = r.request().headers()['x-amz-target'];
   log.push('cognito ' + target);
+  if (target === 'AWSCognitoIdentityProviderService.ChangePassword') {
+    const sent = JSON.parse(r.request().postData());
+    if (!sent.AccessToken) return r.fulfill({ status: 400, contentType: 'application/x-amz-json-1.1', json: { __type: 'NotAuthorizedException' } });
+    if (sent.PreviousPassword !== 'Passw0rd123') return r.fulfill({ status: 400, contentType: 'application/x-amz-json-1.1', json: { __type: 'NotAuthorizedException' } });
+    if (sent.ProposedPassword.length < 10) return r.fulfill({ status: 400, contentType: 'application/x-amz-json-1.1', json: { __type: 'InvalidPasswordException' } });
+    return r.fulfill({ contentType: 'application/x-amz-json-1.1', json: {} });
+  }
   r.fulfill({ contentType: 'application/x-amz-json-1.1', json: { AuthenticationResult: { AccessToken: jwt(), RefreshToken: 'rt' } } });
 });
 const cors = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*', 'access-control-allow-methods': '*' };
@@ -81,6 +88,14 @@ await page.goto(base);
 await step('login shows the app name', async () => {
   await page.getByRole('heading', { name: 'Astrisk' }).waitFor({ timeout: 3000 });
 });
+await step('the Show button reveals the password and Hide covers it again', async () => {
+  await page.getByLabel('Password').fill('abc');
+  await page.getByRole('button', { name: 'Show' }).click();
+  if ((await page.locator('#p').getAttribute('type')) !== 'text') throw new Error('not shown');
+  await page.getByRole('button', { name: 'Hide' }).click();
+  if ((await page.locator('#p').getAttribute('type')) !== 'password') throw new Error('not hidden');
+  await page.getByLabel('Password').fill('');
+});
 await step('empty credentials are rejected without a request', async () => {
   await page.getByRole('button', { name: 'Sign in' }).click();
   await page.getByText('Enter your username and password.').waitFor({ timeout: 2000 });
@@ -96,6 +111,23 @@ await step('sign in lands on My work', async () => {
 await step('reloading the page keeps the session and lands on My work (not the start-up error)', async () => {
   await page.reload();
   await page.getByRole('heading', { name: 'My work' }).waitFor({ timeout: 3000 });
+});
+await step('change password: wrong current password and weak new password are explained, a good change closes the form', async () => {
+  await page.getByRole('button', { name: 'Account' }).click();
+  await page.getByRole('button', { name: 'Change password' }).click();
+  await page.getByLabel('Current password').fill('wrong-one');
+  await page.getByLabel('New password').fill('Newpassw0rd99');
+  await page.getByRole('button', { name: 'Save new password' }).click();
+  await page.getByText('Your current password is not right.').waitFor({ timeout: 3000 });
+  await page.getByLabel('Current password').fill('Passw0rd123');
+  await page.getByLabel('New password').fill('short');
+  await page.getByRole('button', { name: 'Save new password' }).click();
+  await page.getByText('The new password needs at least 10 characters').first().waitFor({ timeout: 3000 });
+  await page.getByLabel('New password').fill('Newpassw0rd99');
+  await page.getByRole('button', { name: 'Save new password' }).click();
+  await page.getByText('Password changed.').waitFor({ timeout: 3000 });
+  if (await page.getByLabel('Current password').isVisible()) throw new Error('form still open');
+  await page.getByRole('button', { name: 'Account' }).click(); // close the account panel again
 });
 await step('new bill: live total and words', async () => {
   await page.getByRole('button', { name: 'New bill' }).click();

@@ -71,7 +71,7 @@ There are exactly two roles.
 - Can **create and view only their own bills**, and mark calls as done with no bill. **They cannot edit a bill once it is saved** (client, 2026-12-09): a mistake is corrected by an admin.
 - Sees their own work history (section 6.6).
 - Does **not** see the admin summary or other workers' bills.
-- Password reset is done by an admin (no self-service reset, so no email or SMS is needed).
+- Password reset is done by an admin (no self-service reset, so no email or SMS is needed). Anyone signed in can change their own password from the Account menu (current password plus a new one; added 2026-12-11).
 - Access can be **revoked at any time**, and revocation must take effect **within minutes, even on a phone that is already logged in** (short-lived tokens plus a check that the account is still active on every API request).
 
 ### Admin
@@ -223,7 +223,7 @@ Bottom tab bar: Bills, Summary, Workers, Export. **Admins can create bills** (ow
 
 A5-style portrait page, print-friendly (mostly black on white), matching the paper bill:
 
-- Header: business name, short description, address, phone numbers — **all from configuration**.
+- Header: business name, short description, address, phone numbers — **all from configuration**. A company may also have a **logo** (settings field `logo`, a small PNG made by `company_bill.py` from the client's image via `logo_file`): when set it replaces the text name and tagline in the header. Logos are client artwork: they live only under `local/` and in that company's settings record, never in the repo or tests.
 - Bill number (prefix from config), title "Invoice cum Receipt", date.
 - Customer name, phone, address (with pin code), machine model, machine serial, customer ID, date of purchase (blank shown as "—").
 - Particulars table: #, description, amount; total amount in figures and in words ("Rupees two thousand only").

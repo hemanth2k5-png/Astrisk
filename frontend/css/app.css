@@ -29,7 +29,7 @@ button, input, select, textarea { font: inherit; color: inherit; }
 input, select, textarea { font-size: 16px; }
 button { cursor: pointer; }
 a { color: var(--rust); }
-:focus-visible { outline: 3px solid var(--rust); outline-offset: 2px; }
+:focus-visible { outline: 3px solid var(--ink); outline-offset: 2px; }
 /* Headings are focused by the app after each screen change; no ring for that */
 [tabindex="-1"]:focus { outline: none; }
 h1, h2 { text-wrap: balance; }
@@ -62,7 +62,10 @@ h1, h2 { text-wrap: balance; }
 /* Account button (associates and admins): the word and a chevron, so it reads as tappable */
 .account-btn { min-height: 44px; padding: 0 4px 0 8px; border: 0; background: transparent; display: flex; align-items: center; gap: 4px; font-size: 14px; font-weight: 600; color: var(--ink); flex: none; }
 .account-btn svg.ic { width: 18px; height: 18px; }
-.account-panel { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 0 0 12px; border-bottom: 1px solid var(--rule-soft); }
+.account-panel { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px; padding: 0 0 12px; border-bottom: 1px solid var(--rule-soft); }
+.account-actions { display: flex; gap: 8px; }
+.account-form { flex: 1 1 100%; display: flex; flex-direction: column; gap: 16px; padding-top: 8px; }
+.account-form[hidden] { display: none; }
 .action-row { display: flex; }
 .btn-row { display: flex; gap: 8px; }
 .btn-row > * { flex: 1; }
@@ -168,7 +171,7 @@ input::placeholder { color: var(--placeholder); }
 .tabs { display: flex; border-top: 2px solid var(--ink); background: var(--paper); position: sticky; bottom: 0; }
 .tab { flex: 1; height: 60px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; font-size: 12px; color: var(--muted); text-decoration: none; }
 .tab[aria-current="page"] { color: var(--rust); font-weight: 600; box-shadow: inset 0 4px 0 var(--rust); }
-.tab:focus-visible { outline: 3px solid var(--rust); outline-offset: -3px; }
+.tab:focus-visible { outline: 3px solid var(--ink); outline-offset: -3px; }
 .tab svg.ic { width: 20px; height: 20px; }
 /* Not flex: 1 on its own: in a column flexbox that collapses the select to 24px. Side by side it shares the row. */
 select { min-width: 0; height: 44px; border: 1.5px solid var(--edge); border-radius: 4px; background: var(--paper); padding: 0 8px; }

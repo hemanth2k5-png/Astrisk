@@ -5,14 +5,15 @@ import { sharePdf } from '../share.js';
 import { accountMenu, busy, dayLabel, h, icon, timeLabel, toast } from '../ui.js';
 
 const paise = (s) => toPaise(s);
+const callDetail = (item) => [item.product, item.location].filter(Boolean).join(' · ');
 
-export function historyView({ user, biz, onSignOut }) {
+export function historyView({ user, biz, onSignOut, support }) {
   let kind = 'all';
   let q = '';
   let timer;
   const list = h('div', { class: 'scroll' });
   const search = h('input', { class: 'search', type: 'search', id: 'q', placeholder: 'Search name, phone or bill no.', autocomplete: 'off' });
-  const account = accountMenu({ name: user.name || user.id, onSignOut, panelId: 'account-menu' });
+  const account = accountMenu({ name: user.name || user.id, onSignOut, panelId: 'account-menu', support });
 
   const chip = (label, value) => {
     const b = h('button', { class: 'chip', type: 'button', 'aria-pressed': String(kind === value), text: label });
@@ -78,7 +79,7 @@ export function historyView({ user, biz, onSignOut }) {
   }
 
   const callRow = (item) =>
-    h('div', { class: 'item' }, h('div', { class: 'main' }, h('span', { class: 't', text: 'Call done, no bill' }), h('span', { class: 'd', text: timeLabel(item.created_at) })), h('span', { class: 'd', text: 'No bill' }), h('span', { class: 'spacer44' }));
+    h('div', { class: 'item' }, h('div', { class: 'main' }, h('span', { class: 't', text: 'Call done, no bill' }), callDetail(item) && h('span', { class: 'd', text: callDetail(item) }), h('span', { class: 'd', text: timeLabel(item.created_at) })), h('span', { class: 'd', text: 'No bill' }), h('span', { class: 'spacer44' }));
 
   async function load() {
     const pending = !q && kind !== 'call' ? drafts.list() : [];
@@ -117,17 +118,7 @@ export function historyView({ user, biz, onSignOut }) {
     list.replaceChildren(...parts);
   }
 
-  const noBill = h('button', { class: 'btn outline', type: 'button', text: 'No bill' });
-  noBill.onclick = () =>
-    busy(noBill, async () => {
-      try {
-        await api('/calls', { method: 'POST' });
-        toast('Call recorded as done, no bill.');
-        load();
-      } catch (e) {
-        toast(e instanceof NetworkError ? 'No signal. Try again when you are online.' : e.message);
-      }
-    });
+  const noBill = h('button', { class: 'btn outline', type: 'button', text: 'No bill', onclick: () => (location.hash = '#/call') });
 
   load();
   return h(

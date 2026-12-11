@@ -7,7 +7,7 @@ from mangum import Mangum
 from . import auth, db
 from .admin import router as admin_router
 from .auth import User
-from .models import BillCreate, check_bill_rules
+from .models import BillCreate, CallCreate, check_bill_rules
 from .pdf import render_bill
 from .views import bill_view, summary
 
@@ -45,6 +45,8 @@ def company_config(user: dict = User):
         "payment_modes": biz["payment_modes"],
         "bill_title": biz["bill_title"],
         "required_fields": biz["required_fields"],
+        "support_phone": biz.get("support_phone", ""),
+        "support_email": biz.get("support_email", ""),
     }
 
 
@@ -139,8 +141,9 @@ def bill_pdf(bill_no: str, user: dict = User):
 
 
 @app.post("/calls", status_code=201)
-def mark_call(user: dict = User):
-    call = db.create_call(user)
+def mark_call(data: CallCreate | None = None, user: dict = User):
+    data = data or CallCreate()  # older phones post without a body
+    call = db.create_call(user, data.product, data.location)
     return summary(call)
 
 

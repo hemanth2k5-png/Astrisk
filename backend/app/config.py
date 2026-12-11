@@ -20,6 +20,9 @@ DEFAULT_COMPANY_SETTINGS = {
     # The company logo for the bill header: a small PNG, base64 (made by scripts/company_bill.py from an
     # image file). Empty means the bill header is text. Never sent to the app screens.
     "logo": "",
+    # Who the company's people contact for help with the app (shown in the Account menu). Optional.
+    "support_phone": "",
+    "support_email": "",
 }
 
 OPTIONAL_BILL_FIELDS = ("pin_code", "address", "machine_model", "machine_serial", "purchase_date", "customer_id")

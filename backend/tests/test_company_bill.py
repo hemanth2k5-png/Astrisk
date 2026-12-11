@@ -136,3 +136,12 @@ def test_a_broken_logo_never_stops_a_bill_printing():
 def test_logo_must_be_the_prepared_png():
     _, errors, _ = company_bill.validate({**GOOD, "logo": "bm90IGFuIGltYWdl"})
     assert any("logo" in e for e in errors)
+
+
+def test_support_contact_is_checked():
+    config, errors, _ = company_bill.validate(
+        {**GOOD, "support_phone": "+91 90000 00000", "support_email": "help@example.com"}
+    )
+    assert errors == [] and config["support_phone"] == "+91 90000 00000"
+    _, errors, _ = company_bill.validate({**GOOD, "support_phone": "call me", "support_email": "not-an-email"})
+    assert len(errors) == 2

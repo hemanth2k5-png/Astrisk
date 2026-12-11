@@ -15,7 +15,8 @@ Accepted keys (all optional except name; the rest fall back to the generic defau
   name, code, tagline, address, phones (list, or one comma-separated string),
   bill_title, bill_note, payment_modes, required_fields (lists, or comma-separated strings),
   logo_file (an image file next to details.json: the bill header shows it instead of the text name;
-  blank margins are trimmed and it is shrunk before it is stored)
+  blank margins are trimmed and it is shrunk before it is stored),
+  support_phone, support_email (who the company's people contact for help; shown in the Account menu)
   code is the company's permanent short code (1-6 capital letters or digits). It starts every bill
   number (ACME-000124) and every username (acme.ravi), and cannot be changed once the company exists.
 """
@@ -45,6 +46,8 @@ KEYS = {
     "required_fields",
     "logo_file",  # path to an image next to details.json; becomes "logo" in business.json
     "logo",  # the processed logo (base64 PNG), as written to business.json
+    "support_phone",  # shown in the app's Account menu as "Need help?"
+    "support_email",
 }
 REQUIRED_CHOICES = ("pin_code", "address", "machine_model", "machine_serial", "purchase_date", "customer_id")
 LIMITS = {"name": 60, "tagline": 80, "address": 200, "bill_title": 40, "bill_note": 200}
@@ -127,6 +130,15 @@ def validate(details: dict) -> tuple[dict, list[str], list[str]]:
         elif logo and not logo.startswith("iVBORw0KGgo"):  # base64 of the PNG signature
             errors.append("logo must be the prepared PNG made by this script (use logo_file instead).")
 
+    if "support_phone" in details:
+        config["support_phone"] = str(details["support_phone"]).strip()
+        if config["support_phone"] and not re.fullmatch(r"[+\d][\d\s-]{5,17}", config["support_phone"]):
+            errors.append(f"support_phone '{config['support_phone']}' does not look like a phone number.")
+    if "support_email" in details:
+        config["support_email"] = str(details["support_email"]).strip()
+        if config["support_email"] and not re.fullmatch(r"[^@\s]+@[^@\s]+\.[^@\s]+", config["support_email"]):
+            errors.append(f"support_email '{config['support_email']}' does not look like an email address.")
+
     if "payment_modes" in details:
         modes = _listish(details["payment_modes"])
         config["payment_modes"] = modes
@@ -146,7 +158,7 @@ def validate(details: dict) -> tuple[dict, list[str], list[str]]:
             errors.append(f"required_fields can only be: {', '.join(REQUIRED_CHOICES)} (got {', '.join(bad)}).")
 
     for key, value in config.items():
-        if key in ("required_fields", "logo"):
+        if key in ("required_fields", "logo", "support_phone", "support_email"):
             continue
         for text in value if isinstance(value, list) else [value]:
             if text.encode("latin-1", "replace").decode("latin-1") != text:

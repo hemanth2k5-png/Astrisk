@@ -4,6 +4,8 @@ import { rupees, toPaise } from '../../money.js';
 import { addDays, dayLabel, h, icon, timeLabel, todayIst } from '../../ui.js';
 import { adminShell, dateField, rangeChips } from './shell.js';
 
+const callDetail = (item) => [item.product, item.location].filter(Boolean).join(' · ');
+
 // Bills saved on this phone that have not reached the server yet (admins can open and fix them).
 function draftBlock() {
   const pending = drafts.list();
@@ -87,7 +89,7 @@ export function adminBillsView({ biz, account }) {
 
   function row(item) {
     if (item.type === 'call') {
-      return h('div', { class: 'item' }, h('div', { class: 'main' }, h('span', { class: 't', text: 'Call done, no bill' }), h('span', { class: 'd', text: item.worker_name }), h('span', { class: 'd', text: timeLabel(item.created_at) })), h('span', { class: 'd', text: 'No bill' }));
+      return h('div', { class: 'item' }, h('div', { class: 'main' }, h('span', { class: 't', text: 'Call done, no bill' }), h('span', { class: 'd', text: item.worker_name }), callDetail(item) && h('span', { class: 'd', text: callDetail(item) }), h('span', { class: 'd', text: timeLabel(item.created_at) })), h('span', { class: 'd', text: 'No bill' }));
     }
     const gone = item.status === 'cancelled';
     return h(
@@ -138,7 +140,12 @@ export function adminBillsView({ biz, account }) {
     title: 'All bills',
     sub: 'Admin',
     account,
-    action: h('button', { class: 'btn primary small auto', type: 'button', onclick: () => (location.hash = '#/new') }, icon('plus'), 'New bill'),
+    action: h(
+      'div',
+      { class: 'action-pair' },
+      h('button', { class: 'btn primary small', type: 'button', onclick: () => (location.hash = '#/new') }, icon('plus'), 'New bill'),
+      h('button', { class: 'btn outline small', type: 'button', onclick: () => (location.hash = '#/call') }, 'No bill'),
+    ),
     headerExtra: [
       h('label', { class: 'sr-only', for: 'q', text: 'Search' }),
       search,

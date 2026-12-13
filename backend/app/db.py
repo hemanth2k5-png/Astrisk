@@ -452,7 +452,7 @@ def get_log(company_id: str, bill_no: str) -> list[dict]:
 # --- no-bill calls -----------------------------------------------------------
 
 
-def create_call(user: dict) -> dict:
+def create_call(user: dict, product: str = "", location: str = "") -> dict:
     created = now()
     call_id = uuid.uuid4().hex
     co = user["company_id"]
@@ -464,6 +464,8 @@ def create_call(user: dict) -> dict:
         "id": call_id,
         "worker_id": user["sub"],
         "worker_name": user.get("display_name", ""),
+        "product": product,
+        "location": location,
         "created_at": iso(created),
         "day": ist_day(created),
         "gsi1pk": keys.worker(co, user["sub"]),

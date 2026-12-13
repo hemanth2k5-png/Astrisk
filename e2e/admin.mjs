@@ -204,6 +204,17 @@ await step('export downloads a csv named for the range', async () => {
   const [dl] = await Promise.all([page.waitForEvent('download', { timeout: 4000 }), page.getByRole('button', { name: 'Download CSV' }).click()]);
   if (!/^astrisk-bills-\d{4}-\d{2}-\d{2}-\d{4}-\d{2}-\d{2}\.csv$/.test(dl.suggestedFilename())) throw new Error(dl.suggestedFilename());
 });
+await step('admin Bills screen has New bill and No bill side by side; No bill opens the details form', async () => {
+  await page.getByRole('link', { name: 'Bills' }).click();
+  await page.getByRole('heading', { name: 'All bills' }).waitFor();
+  const a = await page.getByRole('button', { name: 'New bill' }).boundingBox();
+  const b = await page.getByRole('button', { name: 'No bill', exact: true }).boundingBox();
+  if (!a || !b || Math.abs(a.y - b.y) > 4 || b.x < a.x + a.width - 1) throw new Error('not side by side: ' + JSON.stringify([a, b]));
+  await page.getByRole('button', { name: 'No bill', exact: true }).click();
+  await page.getByLabel('Product').waitFor({ timeout: 3000 });
+  await page.goBack();
+  await page.getByRole('heading', { name: 'All bills' }).waitFor();
+});
 await step('admin bills for an associate: Attended by is sent, Entered by is shown', async () => {
   await page.getByRole('link', { name: 'Bills' }).click();
   await page.getByRole('heading', { name: 'All bills' }).waitFor();

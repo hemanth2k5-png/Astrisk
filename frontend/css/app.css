@@ -64,9 +64,13 @@ h1, h2 { text-wrap: balance; }
 .account-btn svg.ic { width: 18px; height: 18px; }
 .account-panel { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px; padding: 0 0 12px; border-bottom: 1px solid var(--rule-soft); }
 .account-actions { display: flex; gap: 8px; }
+.account-panel .support { flex: 1 1 100%; margin: 0; text-align: left; }
+.account-panel .support a { color: var(--ink); font-weight: 600; }
 .account-form { flex: 1 1 100%; display: flex; flex-direction: column; gap: 16px; padding-top: 8px; }
 .account-form[hidden] { display: none; }
 .action-row { display: flex; }
+.action-pair { display: flex; gap: 8px; flex: 1; }
+.action-pair .btn { flex: 1; }
 .btn-row { display: flex; gap: 8px; }
 .btn-row > * { flex: 1; }
 svg.ic { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }

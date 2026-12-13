@@ -125,7 +125,8 @@ There are exactly two roles.
 
 ### 6.7 Calls with no bill
 - Not every call produces a bill (e.g. the customer refuses the service).
-- The worker simply marks a call as **done, no bill**. No customer details or reason are entered.
+- The worker (or an admin) marks a call as **done, no bill** with one small form: **product** and **location** (owner, 2026-12-11; both required, short text, no customer name or reason). The point is to count and trace each associate's calls per day.
+- The button is next to New bill on the admin Bills screen and in the associates' bottom bar; admins also see the list line "Call done, no bill" with product and location.
 - The app automatically records the worker and the time.
 
 ### 6.8 Search (admins)
@@ -147,6 +148,7 @@ Search bills by bill number, customer phone, date range, worker and payment mode
 
 ### 6.12 Other
 - English only.
+- **Support contact (owner, 2026-12-11):** each company's settings may hold `support_phone` and `support_email`; the Account menu then shows "Need help? Contact ..." with tap-to-call and tap-to-email links. They are set through `company_bill.py` and live only in the company's record (never in the repo). Not shown on the login screen.
 - The app shows no developer credit anywhere (owner, 2026-12-05): the name "Astrisk" on the login screen is enough (the slogan was removed 2026-12-10).
 
 ---

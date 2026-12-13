@@ -7,6 +7,7 @@ import { enrolView } from './views/admin/enrol.js';
 import { exportView } from './views/admin/export.js';
 import { summaryView } from './views/admin/summary.js';
 import { addWorkerView, workersView } from './views/admin/workers.js';
+import { callView } from './views/call.js';
 import { detailView, loadBill } from './views/detail.js';
 import { formView } from './views/form.js';
 import { historyView } from './views/history.js';
@@ -73,6 +74,7 @@ async function route() {
     if (me.role === 'admin') return await adminRoute(me, page, arg);
 
     if (page === 'new') return show(formView({ biz, mode: { kind: 'new' } }));
+    if (page === 'call') return show(callView());
     if (page === 'draft') {
       const draft = drafts.get(arg);
       if (!draft) return (location.hash = '#/');
@@ -82,7 +84,7 @@ async function route() {
       const bill = await loadBill(arg);
       return show(detailView({ biz, bill })); // associates cannot edit a saved bill
     }
-    show(historyView({ user: me, biz, onSignOut }));
+    show(historyView({ user: me, biz, onSignOut, support: supportOf(biz) }));
   } catch (e) {
     if (e instanceof AuthError) return showLogin(e.message);
     if (e instanceof ApiError && e.status === 404) {
@@ -98,17 +100,23 @@ async function route() {
   }
 }
 
+/** Who to contact for help, if the company has set it (shown in the Account menu). */
+function supportOf(company) {
+  return company && (company.support_phone || company.support_email) ? { phone: company.support_phone, email: company.support_email } : null;
+}
+
 async function adminRoute(me, page, arg) {
   if (me.authenticator === false) {
     return show(enrolView({ biz, onSignOut, onDone: () => { user = null; location.hash = '#/'; route(); } }));
   }
-  const account = { name: me.name || me.id, onSignOut };
+  const account = { name: me.name || me.id, onSignOut, support: supportOf(biz) };
   if (page === 'bill' && arg) {
     const bill = await loadBill(arg, { admin: true });
     if (location.hash.split('/')[3] === 'edit' && bill.status !== 'cancelled') return show(formView({ biz, mode: { kind: 'edit', bill } }));
     return show(detailView({ biz, bill, admin: true }));
   }
   if (page === 'new') return show(formView({ biz, mode: { kind: 'new' }, admin: { me, account } }));
+  if (page === 'call') return show(callView());
   if (page === 'draft') {
     const draft = drafts.get(arg);
     if (!draft) return (location.hash = '#/');

@@ -12,7 +12,7 @@ const TABS = [
  * bottom tab bar. account = { name, onSignOut } from the router.
  */
 export function adminShell({ active, title, sub, headerExtra = [], body, action, account }) {
-  const menu = accountMenu({ name: account.name, onSignOut: account.onSignOut, panelId: 'admin-account' });
+  const menu = accountMenu({ name: account.name, onSignOut: account.onSignOut, panelId: 'admin-account', support: account.support });
   return h(
     'main',
     { class: 'screen' },

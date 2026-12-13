@@ -223,18 +223,7 @@ export function formView({ biz, mode, admin = null }) {
 
   const extra = [];
   if (mode.kind === 'new') {
-    const call = h('button', { class: 'btn outline small', type: 'button', text: 'Mark call done, no bill' });
-    call.onclick = () =>
-      busy(call, async () => {
-        try {
-          await api('/calls', { method: 'POST' });
-          toast('Call recorded as done, no bill.');
-          location.hash = '#/';
-        } catch (e) {
-          error.textContent = e instanceof NetworkError ? 'No signal. Try again when you are online.' : e.message;
-        }
-      });
-    extra.push(call);
+    extra.push(h('button', { class: 'btn outline small', type: 'button', text: 'Mark call done, no bill', onclick: () => (location.hash = '#/call') }));
   }
   if (mode.kind === 'draft') {
     extra.push(

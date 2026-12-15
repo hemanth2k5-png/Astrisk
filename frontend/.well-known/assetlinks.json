@@ -1,0 +1,12 @@
+[
+  {
+    "relation": ["delegate_permission/common.handle_all_urls"],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "app.astrisk.billing",
+      "sha256_cert_fingerprints": [
+        "54:D7:51:B9:57:28:4C:41:31:90:5B:0E:38:67:ED:5D:F7:16:D9:70:79:D1:E8:53:C1:0F:DF:13:93:1F:91:ED"
+      ]
+    }
+  }
+]

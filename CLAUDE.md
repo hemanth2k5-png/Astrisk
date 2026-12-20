@@ -14,12 +14,15 @@ This file is the single source of truth for requirements, decisions and architec
 | Architecture | Drafted and agreed at a high level (section 7) |
 | UI direction | Chosen: "Carbon Copy" (section 9) |
 | Implementation plan | Agreed in conversation, built phase by phase (see `infra/envs/dev/main.tf` header). Not yet written up as a document |
-| Phases 0-6 | Done (admin MFA enforcement is built but switched off until go-live): repo and bootstrap, CI/CD, DynamoDB and Cognito, worker API and app, admin screens and API (bills, cancel, summary, export, workers, authenticator set-up) |
+| Phases 0-6 | Done (admin MFA enforcement is built and tested but switched off by owner choice, see section 5): repo and bootstrap, CI/CD, DynamoDB and Cognito, worker API and app, admin screens and API (bills, cancel, summary, export, workers, authenticator set-up) |
 | Phase 7 | Deployed: alert topic and CloudTrail (bootstrap), 9 alarms (`modules/monitoring`), restore-test script and runbook (`docs/runbooks/monitoring-and-restore.md`). Alert email tested 2026-12-06; restore test passed 2026-12-08 (repeat once real bills exist). **Pending:** a rehearsal of a table recovery |
-| Dev deploy | Deployed 2026-12-08 (CloudFront was blocked by AWS account verification until then; see `docs/issues-log.md`). First admin user not created yet |
+| Dev deploy | Deployed 2026-12-08 (CloudFront was blocked by AWS account verification until then; see `docs/issues-log.md`). The first real company and its admin were created 2026-12-11 (see section 15) |
 | Multi-company | Backend and frontend merged and deployed to dev 2026-12-09 (company DEMO, fake data). Public /config route and SSM parameter removed. See `docs/plans/multi-company.md` |
 | Single stack | Owner decision 2026-12-10: no separate `prod` stack. The one stack (named `dev`) serves the real company and a fake test company `TESTMNC` (admin, two associates, 24 made-up bills; `backend/scripts/seed_test_company.py`). Deploys wait for the owner's approval. See `docs/plans/prod-stack.md` |
-| Next | Go-live checklist: MFA on the AWS login, admin MFA on, deletion protection on, real company created from `local/` |
+| First client live | 2026-12-11: the first real company, its settings (including logo) and its first admin were created by script from the git-ignored `local/` folder; the company code and contact details are recorded only there. Associates are added by that admin from the Workers tab |
+| Android app | 2026-12-15: signed APK built (a thin wrapper around the live site, no extra cost). PR #19 adds the site-to-app link file and `docs/android-apk.md`. Keystore and APK stay in git-ignored `local/android/` |
+| Pending (as of 2026-12-20) | The deploy of PR #18 (no-bill details form, support contact) is **waiting for the owner's approval** in GitHub since 2026-12-13, so it is not live; PR #19 not merged yet. Owner to: approve deploys, back up the APK signing key, send the support phone and email to put in the company settings, send screenshots for the UI polish pass |
+| Next | Watch the first real bills (logo, numbers, no-bill calls); UI polish once screenshots arrive; repeat the restore test once real bills exist; table-recovery rehearsal |
 
 ---
 
@@ -306,3 +309,35 @@ With the owner, produce a phased implementation plan before any code. It should 
 11. Production cut-over in the client's account.
 
 Present the plan, get explicit approval, then build in small, reviewable steps.
+
+---
+
+## 15. Decisions and lessons log (2026-12-10 to 2026-12-20)
+
+Written so a fresh session can pick up without the chat. No client identifiers here (hard rule 1): the real company's code, contacts and passwords live only in `local/`.
+
+### Decisions (owner)
+- **One stack for everything** (dev and real). No separate prod. Fake companies `TESTMNC` and `DEMO` sit beside real ones; the company id in every key keeps them apart. Reason: side job, no contract, minimum cost and upkeep.
+- **Deploys need the owner's approval**: GitHub environment `dev` has a required reviewer (the owner; self-review allowed). Merging a PR queues a deploy that waits; check Actions, "Review deployments". Only one deploy runs at a time.
+- **Protections on**: DynamoDB table and Cognito pool deletion protection; admin MFA **off** (too complicated for the admins; setting `require_admin_mfa = false`, flip it back to turn it on).
+- **Everyone can change their own password** (Account menu). Cognito rules: at least 10 characters with upper case, lower case and a number. Test accounts (`demo.*`, `testmnc.*`) share one simple password kept in `local/dev-test-users.txt`; never reuse it for a real company.
+- **Bill numbers** are per company, server-made, atomic, 6 digits (`CODE-000001`), never reused; offline drafts get theirs on sync; a retry returns the same bill.
+- **No-bill calls** (owner 2026-12-11): one small form, product and location (both required), for associates and admins. Admin Bills screen has New bill and No bill side by side; associates keep the bottom-bar button.
+- **Support contact**: per-company `support_phone` / `support_email` in the settings record, shown in the Account menu only (never on the login page, never in the repo).
+- **Company logo**: `logo_file` in the details file (under `local/`); `company_bill.py` trims blank margins, shrinks and stores it as a small PNG in the settings record; the PDF header shows it instead of the typed name and tagline. Settings fields the deployed server does not know are dropped on update, so deploy before setting a new field.
+- **Login screen**: large Astrisk name, no slogan, no example text, Show/Hide password, black focus outline (was rust), the button reads "Signing in..." until the app has loaded.
+- **Android**: Trusted Web Activity APK, package `app.astrisk.billing`, free sideload first; Play Store would be a one-time US$25; iOS not planned. Lose the signing key and installed apps can never be updated, so it is backed up by the owner.
+- **Considered and dropped**: a throwaway Ubuntu VM on AWS for Linux practice (owner uses WSL2 instead). Facts if it returns: stopped instances still pay for their disk, and a standard Ubuntu image cannot be exported as a VM.
+
+### Lessons and gotchas
+- **Start-up loop bug** ("The app could not start" after a reload): the app asked `/config` without the login token (401). It stayed hidden because the half-loaded user was cached, so going back worked. Fixed by calling it through `api()`. The browser-test mocks now answer 401 to `/config` without a token, and a test reloads after sign-in. Mocks that are more permissive than the real API hide this class of bug: keep them strict.
+- The service worker answers only page loads with the saved index page (never scripts or data), and `config.json` is not cached by it (the app keeps its own copy). Cache name `astrisk-shell-v8`; bump it when a view file is added to its list.
+- Frontend checks: `cd e2e && CHROME_PATH=...chrome.exe node worker.mjs` (also `admin.mjs`, `offline.mjs`). Console "no connection" noise from deliberate offline steps makes the process exit 1 even when every step passes; read the PASS/FAIL lines.
+- Live check pattern used after deploys: sign in as test users with real Chrome against the site, one click, reload three times, with and without an installed service worker.
+- AWS CLI needs `AWS_PROFILE=Sai-Admin` and `AWS_DEFAULT_REGION=ap-south-1` set in the shell. A local `terraform plan` on Windows shows frontend files as "changed" because of line endings; CI on Linux does not.
+- Windows APK build quirks (details in `docs/android-apk.md`): Bubblewrap wants an empty `sdk/tools` folder and build-tools 36.1.0; `NoDefaultCurrentDirectoryInExePath` must be unset; its final signing step breaks on a Java path with spaces, so sign with `apksigner` by hand.
+- Creating a company (all from `backend/scripts/`, never commit the output): write `local/<name>/details.json` (with `code` and optionally `logo_file`, support fields), run `company_bill.py` (validates, writes `business.json`, renders `preview.pdf`), then `create_company.py --table astrisk-dev-main --details ...` and `seed_user.py --pool-id ... --company CODE --username code.name --role admin` (usernames start with the lower-case company code and a dot). Settings reach the API within about 5 minutes.
+
+### How the owner likes to work (confirmed in this stretch)
+- Bundle related changes into one PR after he has reviewed them; do not push or open the PR until he says so. Short answers, plain words, one question at a time with a recommendation.
+- He decides on cost and effort: minimum running cost, no heavy compliance for a side job, but the real-data basics (deletion protection, approval gate, strong enough passwords) stay.
